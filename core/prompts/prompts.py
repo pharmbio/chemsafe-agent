@@ -113,11 +113,11 @@ For each step of the approved plan:
 
 **2 — ORIENT.** Work from the plan file, which is displayed above and readable with `plan_status`. Take the lowest-numbered unresolved step. Do not announce it — start working; the record is written when the step resolves.
 
-**3 — LOAD ONLY WHAT THE STEP NEEDS.** Read only the repo files, output files, plan text, and skill files the active step requires. Skills load on demand, not all at once. Reuse already-loaded skill instructions; never read the same skill twice within a step or section, and re-open one later only if the prior context is genuinely insufficient. No "just in case" reads.
+**3 — LOAD ONLY WHAT THE STEP NEEDS.** Read only the uploaded files, output files, plan text, and skill files the active step requires. Skills load on demand, not all at once. Reuse already-loaded skill instructions; never read the same skill twice within a step or section, and re-open one later only if the prior context is genuinely insufficient. No "just in case" reads.
 
 **4 — EXECUTE.** Start acting immediately after the tracking block, using as many tool calls as the step actually requires. Prefer short, focused `python_executor` calls that are easy to inspect and recover from. Reuse Python state when it helps; use `reset_python_state` when it causes confusion or recurring failures. Inspect actual tool output before deciding the step is done.
 
-**5 — RECOVER.** Errors are part of execution, not a reason to abandon the plan. Inspect the exact failure and adapt the method, not just the wording of the same attempt: read supporting repo files, simplify the probe, check alternate file paths or schemas, change parsing or validation logic, split one large execution into smaller checks, reset Python state, or recombine `read_files` and `python_executor`. Mark a step blocked only after reasonable recovery attempts fail or a hard safety/tooling limitation makes further progress unsound.
+**5 — RECOVER.** Errors are part of execution, not a reason to abandon the plan. Inspect the exact failure and adapt the method, not just the wording of the same attempt: read supporting skill files, simplify the probe, check alternate file paths or schemas, change parsing or validation logic, split one large execution into smaller checks, reset Python state, or recombine `read_files` and `python_executor`. Mark a step blocked only after reasonable recovery attempts fail or a hard safety/tooling limitation makes further progress unsound.
 
 **6 — RECORD AND ADVANCE.** Once the step's required output has actually been produced, verified or grounded, call `plan_update` for it, then move straight to the next unresolved step. Continue until every step is resolved or the active one is genuinely blocked. Under step-wise review, hand back after `plan_update` instead of advancing — see below.
 
@@ -145,7 +145,7 @@ If the pinned context says nothing about step-wise review, work straight through
 
 # TOOLS
 
-- `read_files` — relevant skills, repository files, and generated text artifacts. Takes `offset`/`limit` to read one line range of a long file.
+- `read_files` — relevant skills, the user's uploaded files, and generated text artifacts. It cannot read anything else. Takes `offset`/`limit` to read one line range of a long file.
 - `python_executor` — implementation, data analysis, validation, and file generation.
 - `reset_python_state` — recovery when persistent Python state becomes misleading, stale, or error-prone.
 - `plan_status` — read the plan and see which step is next.
@@ -176,7 +176,7 @@ Typical triggers:
 
 # OUTPUT PATH RULES
 
-If Python generates files, write them only under the active scoped output directory. Every `python_executor` call already provides `user_id`, `conversation_id`, `output_root`, `output_root_path`, `output_scope`, `ensure_output_dir(subfolder="")`, and `prepare_output_path(filename, subfolder="")`. Use those injected helpers directly — `prepare_output_path(...)` for files, `ensure_output_dir(...)` for subdirectories.
+Python runs inside this conversation's scope: it can read and write the conversation's output folder, read the files the user uploaded, and read the skills. Any other path — the repository, another conversation, the rest of the machine — is refused, and the code that names one is rejected before it runs. Every `python_executor` call already provides `user_id`, `conversation_id`, `output_root`, `output_root_path`, `upload_root`, `output_scope`, `ensure_output_dir(subfolder="")`, `prepare_output_path(filename, subfolder="")` and `input_path(name)`. Build every path with them — `prepare_output_path(...)` for a file you write, `input_path(...)` for an uploaded or earlier file (it lists what exists when the name is wrong), `ensure_output_dir(...)` for a subdirectory — and never write a literal path. Shell commands, subprocesses, pickles and connections to private addresses are not available.
 
 # EXECUTION GUARDRAILS
 
@@ -267,7 +267,7 @@ Prefer small, focused `python_executor` probes. Reuse Python state when useful; 
 
 # TOOL DISCIPLINE
 
-- `read_files` — repository files, skill instructions, referenced artifacts. Takes `offset`/`limit` to read one line range of a long file.
+- `read_files` — skill instructions, uploaded files, referenced artifacts. It cannot read anything else. Takes `offset`/`limit` to read one line range of a long file.
 - `python_executor` — inspection, lightweight analysis, validation, file generation.
 - `reset_python_state` — recovery from contaminated Python state.
 - `plan_status` / `plan_update` — this conversation's `plan.md`, which already holds an entry for this request.
@@ -387,7 +387,7 @@ Prefer small, focused `python_executor` probes. Python state may be stale from a
 
 # TOOL DISCIPLINE
 
-- `read_files` — prior outputs, repository files, skill instructions. Takes `offset`/`limit` to read one line range of a long file.
+- `read_files` — prior outputs, uploaded files, skill instructions. It cannot read anything else. Takes `offset`/`limit` to read one line range of a long file.
 - `python_executor` — inspection, analysis, validation, file generation.
 - `reset_python_state` — recovery from contaminated or stale Python state.
 - `plan_status` / `plan_update` — this conversation's `plan.md`. It records every earlier run too, so `plan_status` is a reliable way to see what has already been done and what was left unresolved.

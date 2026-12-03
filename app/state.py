@@ -4,9 +4,16 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Set
 
-from gradio.components.chatbot import ChatMessage
-
 from app.app_config import AppRunConfig
+
+
+@dataclass
+class ChatMessage:
+    '''One entry of the transcript: a user message, or an agent block whose `content` is rendered HTML.'''
+
+    role: str
+    content: Any = ""
+    metadata: Optional[Dict[str, Any]] = None
 
 
 @dataclass(slots=True)
@@ -27,15 +34,9 @@ class FileRecord:
     record_id: Optional[str] = None
 
 
-# The state each in-flight run writes into, by thread. A run outlives the page
-# that started it, so whether a conversation is busy is answered here rather
-# than by any one page's state.
-ACTIVE_RUNS: Dict[str, "UIState"] = {}
-
-
 @dataclass
 class UIState:
-    """Container for the Gradio UI session state."""
+    """Per-conversation timeline state that `app/ui/chat_timeline.py` builds."""
 
     thread_ids: List[Dict[str, Any]] = field(default_factory=list)
     current_thread_id: Optional[str] = None
@@ -81,11 +82,6 @@ class UIState:
     @property
     def is_awaiting_approval(self) -> bool:
         return self.pending_approval is not None
-
-    @property
-    def is_running(self) -> bool:
-        """True when the thread on screen has a run in flight, from any page."""
-        return bool(self.current_thread_id and self.current_thread_id in ACTIVE_RUNS)
 
     def ensure_thread_storage(self, thread_id: str) -> None:
         if thread_id not in self.thread_files:

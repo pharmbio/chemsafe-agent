@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation · ChemSafe Agent</title>
+<meta name="description" content="How ChemSafe Agent works, what it draws on, and how to get reliable results from it.">
+<link rel="icon" href="/static/img/logo.png" type="image/png">
+<link rel="stylesheet" href="/static/css/app.css?v=2">
+</head>
+<body>
+<header class="site-nav">
+  <a class="brand" href="/"><img src="/static/img/logo.png" alt=""><span>ChemSafe Agent</span></a>
+  <span class="nav-spacer"></span>
+  <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
+  <nav class="nav-links" id="nav-links" aria-label="Main">
+    <a href="/workspace">WORKSPACE</a>
+    <a href="/documentation" aria-current="page">DOCUMENTATION</a>
+    <a href="https://github.com/pharmbio/chemsafe-agent" target="_blank" rel="noopener noreferrer">GITHUB</a>
+  </nav>
+</header>
+<section class="hero-band">
+  <h1>How ChemSafe Agent works and how to get reliable results from it.</h1>
+  <p>Start with the quick start, then the agents, the tools and skills, the data sources and models they use, and how the system remembers a conversation.</p>
+</section>
+<main class="page">
+  <div class="doc-layout">
+    <nav class="toc" aria-label="On this page">
+      <a href="#start">Quick start</a>
+      <a href="#problem">Why a plan comes first</a>
+      <a href="#agents">Agent system</a>
+      <a href="#tools">Tools and skills</a>
+      <a href="#resources">Resources</a>
+      <a href="#memory">Memory</a>
+      <a href="#guide">Using it well</a>
+      <a href="#links">Links</a>
+    </nav>
+    <article class="doc">
+      <h2 id="start">Quick start: your first task</h2>
+      <ol class="steps">
+        <li><div><b>Open the workspace and choose New task.</b> Each task is its own conversation with its own files. Your runs are listed on the left and are visible only to you.</div></li>
+        <li><div><b>Describe the chemical and the question.</b> Name the substance (a CAS number or SMILES is best) and what a good answer looks like, for example a classification, an exposure limit or a hazard profile. Attach data files first if the task uses your own tables.</div></li>
+        <li><div><b>Read the plan.</b> For a multi-step question the planning agent replies with a numbered plan. Nothing runs yet.</div></li>
+        <li><div><b>Approve, or ask for changes.</b> Approve to start execution, or describe what to change and the planner revises it. The Summary tab then shows the plan as a checklist that updates as each step finishes.</div></li>
+        <li><div><b>Read the report.</b> The Summary tab shows the final report with its sources. The Detail trace tab shows every agent step and tool call behind it, and the Files tab lists every file the run made.</div></li>
+      </ol>
+
+      <h2 id="problem">Why a plan comes first</h2>
+      <p>A chemical safety answer is only useful if each statement can be traced to an authoritative source: a regulatory database record, a standard operating procedure (SOP), a published study or a model prediction with a stated domain. A threshold quoted from memory is a risk, not an answer.</p>
+      <p>ChemSafe Agent therefore separates deciding what to do from doing it. For a multi-step question it writes a plan and stops. You read the plan, change it if the scope is wrong, and approve it. Only then does the execute agent run it, and the summary agent flags any claim it could not verify instead of presenting it as fact.</p>
+
+      <h2 id="agents">The agent system</h2>
+      <p>Every request first passes a task classifier, which chooses one of four routes.</p>
+      <table>
+        <thead><tr><th>Route</th><th>When it is used</th><th>What happens</th></tr></thead>
+        <tbody>
+          <tr><td>Complex</td><td>A multi-step assessment, for example hazard profile plus exposure limits plus read-across.</td><td>Planning agent, your approval, then the execute agent follows the plan step by step.</td></tr>
+          <tr><td>Simple</td><td>A single lookup or calculation.</td><td>The execute agent answers directly, without a plan.</td></tr>
+          <tr><td>Follow-up</td><td>A question that builds on an earlier result in the same conversation.</td><td>The execute agent continues from the conversation and its files.</td></tr>
+          <tr><td>Meta question</td><td>A question about the conversation itself, such as what was done or which file holds what.</td><td>The summary agent answers from the conversation record.</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <thead><tr><th>Agent</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>Task classifier</td><td>Routes the request. Its output is never shown in the trace.</td></tr>
+          <tr><td>Planning agent</td><td>Breaks a complex request into numbered steps, using the SOPs and skills relevant to it. It revises the plan until you approve.</td></tr>
+          <tr><td>Execute agent</td><td>Does the work by writing and running Python in a restricted interpreter, reading files, loading skills on demand, and recording progress in the plan file.</td></tr>
+          <tr><td>Critic agent</td><td>On longer or error-prone runs, reviews the execute agent's evidence and sends back findings to fix before the report is written.</td></tr>
+          <tr><td>Summary agent</td><td>Writes the report and ties each claim to the source the run actually retrieved. It can read files and run Python to check a number before citing it.</td></tr>
+        </tbody>
+      </table>
+      <p>Approval is a real pause in the workflow, not a prompt. A separate judge model reads your reply and decides whether it approves the plan or asks for changes, so you can write <em>go ahead, but skip the read-across</em> in plain language.</p>
+
+      <h2 id="tools">Tools and skills</h2>
+      <p>The execute agent has five tools. The summary agent has the first two.</p>
+      <table>
+        <thead><tr><th>Tool</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">python_executor</td><td>Runs Python in a restricted interpreter with an allow-listed set of imports (RDKit, pandas, DeepChem, ADMET-AI, requests and the project's own modules). The session persists between calls. Figures left unsaved are saved automatically into the conversation's folder.</td></tr>
+          <tr><td class="mono">reset_python_state</td><td>Clears the interpreter session when a run needs a clean start.</td></tr>
+          <tr><td class="mono">read_files</td><td>Reads uploads, generated files and skill playbooks inside a path sandbox. Very large files return a preview instead of the whole file.</td></tr>
+          <tr><td class="mono">plan_status</td><td>Reads the plan file for this conversation.</td></tr>
+          <tr><td class="mono">plan_update</td><td>Marks a step pending, in progress, completed, blocked or skipped, with a note. The Summary tab reads the same file, so it cannot disagree with what the agent recorded.</td></tr>
+        </tbody>
+      </table>
+      <p>Domain knowledge is kept in <b>skills</b>: markdown playbooks, with scripts and references, that the execute agent loads only when a step needs them.</p>
+      <table>
+        <thead><tr><th>Skill</th><th>Use</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">database_traversal</td><td>Retrieves records from PubChem, the NIOSH Pocket Guide, OPCW and ECHA CHEM (REACH dossiers, CLP and harmonised classification, DNELs and PNECs).</td></tr>
+          <tr><td class="mono">sop_search</td><td>Retrieves the SOPs and standards that govern handling, storage, disposal, PPE, spills and emergency response, and the limits they set.</td></tr>
+          <tr><td class="mono">literature_search</td><td>Finds PubMed and PMC passages that support or contradict a specific claim.</td></tr>
+          <tr><td class="mono">cheminformatics</td><td>Parses and standardizes structures and computes descriptors with RDKit.</td></tr>
+          <tr><td class="mono">similarity_search</td><td>Finds structural analogues among ECHA registered substances by Tanimoto similarity, for read-across and grouping.</td></tr>
+          <tr><td class="mono">qsar_modelling</td><td>Runs conformal QSAR models for thyroid-hormone-system and nuclear-receptor activity.</td></tr>
+          <tr><td class="mono">admet_prediction</td><td>Predicts ADMET and physicochemical endpoints with ADMET-AI in one call.</td></tr>
+          <tr><td class="mono">woe_reasoning</td><td>Weighs the evidence gathered so far, scores each source and surfaces contradictions between them.</td></tr>
+          <tr><td class="mono">qprf_generating</td><td>Drafts an OECD QPRF for one substance from a QMRF and a software prediction report.</td></tr>
+          <tr><td class="mono">data_inspection</td><td>Checks the schema, types, gaps and ranges of an uploaded file before anything depends on it.</td></tr>
+          <tr><td class="mono">data_visualization</td><td>Produces figures with a quality review step.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="resources">Resources</h2>
+      <p>These are the sources and models the skills draw on. The agents are told to cite the source of every value they report.</p>
+      <h3>Databases</h3>
+<!--DATABASES-->
+      <h3>Predictive models</h3>
+<!--MODELS-->
+      <h3>Guidelines</h3>
+      <p>The guideline documents below are indexed for SOP retrieval, so plans and reports can quote them.</p>
+<!--GUIDELINES-->
+
+      <h2 id="memory">Memory</h2>
+      <table>
+        <thead><tr><th>Memory</th><th>Holds</th><th>Lives</th><th>Stored in</th></tr></thead>
+        <tbody>
+          <tr><td>Working</td><td>What an agent sees on one model call: the agent state plus a context assembled fresh each time.</td><td>One model call</td><td>Graph state and the conversation's output folder</td></tr>
+          <tr><td>Short-term</td><td>The conversation: every message, the plan, a compressed summary of older turns and the rendered trace.</td><td>One conversation, until deleted</td><td>PostgreSQL, through <code>DATABASE_URL</code></td></tr>
+        </tbody>
+      </table>
+      <h3>Working memory</h3>
+      <p>The full transcript is never handed to a model unchanged. Before each call a context step rebuilds the message list: your original request, the goal and plan, a ledger of files, a compressed summary of older turns, the last few exchanges verbatim, and the live turn. Long tool results are shortened once they are no longer recent, so a long run does not push its own beginning out of view.</p>
+      <h3>Short-term memory</h3>
+      <p>The conversation is stored with the standard LangGraph PostgreSQL checkpointer, against your user and the conversation id. This is why a run keeps going when you close the tab, and why reopening the conversation shows where it got to, including a plan that is waiting for your approval.</p>
+
+      <h2 id="guide">Using it well</h2>
+      <h3>Writing a request</h3>
+      <ul>
+        <li>Identify the substance unambiguously: CAS number, EC number or SMILES. A common name can match several substances.</li>
+        <li>Say what you need: a classification, an occupational limit, a read-across justification, a table for a dossier.</li>
+        <li>State the context that changes the answer, such as the jurisdiction, the route of exposure or the tonnage band.</li>
+        <li>Say which uploaded file holds what. The agents receive the file paths, but not what a column means.</li>
+        <li>Put a follow-up that depends on an earlier result in the same conversation.</li>
+      </ul>
+      <h3>Approving a plan</h3>
+      <p>Check the steps against the question, the sources each step will use and anything the plan leaves out. Approve it as it stands, or describe the change and send it. <b>Stop</b> ends a run at the next safe point. The work already finished is kept, and your next message continues from there.</p>
+      <h3>Reading a report</h3>
+      <p>Treat a value without a source as unverified. A prediction from a model is not a measurement: check that the substance falls inside the model's applicability domain, which the report states. Open the Detail trace to see the exact record or script behind any number.</p>
+      <h3>Files</h3>
+      <p>Uploads and generated files belong to the conversation that made them. Select a file in the Files tab to preview a table, text file or image, and download it from there.</p>
+
+      <h2 id="links">Links</h2>
+      <ul>
+        <li><a href="https://github.com/pharmbio/chemsafe-agent" target="_blank" rel="noopener noreferrer">ChemSafe Agent on GitHub</a>: source code and setup instructions.</li>
+        <li><a href="https://mistrasafechem.se/" target="_blank" rel="noopener noreferrer">Mistra SafeChem</a>: the research programme behind the QSAR model collection.</li>
+        <li><a href="https://serve.scilifelab.se/" target="_blank" rel="noopener noreferrer">SciLifeLab Serve</a>: the platform that hosts the predictive model services.</li>
+      </ul>
+    </article>
+  </div>
+</main>
+<script src="/static/js/common.js"></script>
+</body>
+</html>

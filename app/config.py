@@ -75,9 +75,18 @@ def _download_token_secret() -> bytes:
 
 DOWNLOAD_TOKEN_SECRET = _download_token_secret()
 
-GRADIO_SERVER_NAME = os.environ.get("GRADIO_SERVER_NAME", "0.0.0.0")
-GRADIO_SERVER_PORT = 7860
-GRADIO_SHARE = False
+# Web server.
+SERVER_HOST = os.environ.get("SERVER_HOST", "0.0.0.0")
+SERVER_PORT = int(os.environ.get("PORT") or os.environ.get("SERVER_PORT") or 7860)
+# Force the Secure flag on the session cookie. It is also set automatically when the
+# request arrives over HTTPS (directly or through a proxy's X-Forwarded-Proto).
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "").lower() in {"1", "true", "yes"}
+GITHUB_URL = os.environ.get("GITHUB_URL", "https://github.com/pharmbio/chemsafe-agent")
+DOCS_URL = "/documentation"
+MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "50"))
+PASSWORD_MIN_LENGTH = 8
+# How often a running conversation's file list is re-read, so figures appear while a tool runs.
+FILE_LIST_REFRESH_INTERVAL_SECONDS = 1.0
 
 PLANNING_MODEL = os.environ.get("PLANNING_MODEL", "gpt-5.4")
 EXECUTE_MODEL = os.environ.get("EXECUTE_MODEL", "gpt-5.4")
@@ -90,7 +99,7 @@ TASK_CLASSIFIER_MODEL = os.environ.get("TASK_CLASSIFIER_MODEL", "gpt-5.4-mini")
 # model+tool exchange). 100 truncated long plan-driven runs mid-execution.
 RECURSION_LIMIT = 250
 
-# Token streaming. Coalesced before Gradio: one update per token would re-render
+# Token streaming. Coalesced before the browser: one update per token would re-render
 # the whole timeline hundreds of times a second.
 STREAM_TOKENS = True
 STREAM_FLUSH_SECONDS = float(os.environ.get("STREAM_FLUSH_SECONDS", "0.12"))
@@ -129,6 +138,28 @@ PYTHON_SESSION_CACHE_SIZE = 32
 # the run (LangChain runs sync tools in a thread pool, so cancelling cannot kill the
 # thread). Generous: a full ECHA toxicology traversal is legitimately slow (0 = off).
 PYTHON_EXEC_TIMEOUT_SECONDS = 600
+# What agent-written Python may touch (backend/utils/scope_policy.py). A conversation
+# reads and writes its own outputs, reads its own uploads, reads skills and the extra
+# roots below, and nothing else. `enforce` blocks; `log` only records what it would
+# have blocked (use it to roll out on a host whose libraries have not been checked);
+# `off` disables the check entirely.
+PYTHON_SCOPE_ENFORCEMENT = os.environ.get("PYTHON_SCOPE_ENFORCEMENT", "enforce").strip().lower()
+# Skill playbooks and their helper scripts: read-only for the agent.
+SKILLS_ROOT = Path(os.environ.get("SKILLS_ROOT", REPO_ROOT / "skills")).resolve()
+# More read-only folders (reference data), os.pathsep-separated. Missing ones are skipped.
+PYTHON_EXTRA_READ_ROOTS = [
+    Path(item).resolve()
+    for item in os.environ.get("PYTHON_EXTRA_READ_ROOTS", "").split(os.pathsep)
+    if item.strip()
+]
+# Outbound connections from agent-written Python: `public-only` refuses loopback,
+# private, link-local and cloud-metadata addresses (this app's own port, the database,
+# cloud credentials); `open` allows everything; `none` refuses every connection.
+PYTHON_NETWORK_POLICY = os.environ.get("PYTHON_NETWORK_POLICY", "public-only").strip().lower()
+# Private ranges to allow anyway (e.g. an egress proxy): comma-separated CIDRs.
+PYTHON_NETWORK_ALLOWED_CIDRS = [
+    item.strip() for item in os.environ.get("PYTHON_NETWORK_ALLOWED_CIDRS", "").split(",") if item.strip()
+]
 # Save figures a run leaves unsaved into the output scope, so none is silently
 # lost on a headless server.
 FIGURE_AUTOSAVE = True

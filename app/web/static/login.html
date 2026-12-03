@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · ChemSafe Agent</title>
+<meta name="description" content="Sign in to ChemSafe Agent, a multi-agent system for chemical safety assessment.">
+<link rel="icon" href="/static/img/logo.png" type="image/png">
+<link rel="stylesheet" href="/static/css/app.css?v=2">
+</head>
+<body>
+<header class="site-nav">
+  <a class="brand" href="/"><img src="/static/img/logo.png" alt=""><span>ChemSafe Agent</span></a>
+  <span class="nav-spacer"></span>
+  <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
+  <nav class="nav-links" id="nav-links" aria-label="Main">
+    <a href="/workspace">WORKSPACE</a>
+    <a href="/documentation">DOCUMENTATION</a>
+    <a href="https://github.com/pharmbio/chemsafe-agent" target="_blank" rel="noopener noreferrer">GITHUB</a>
+  </nav>
+</header>
+<main class="login-page login-hero">
+  <div class="login-split">
+  <div class="login-graph">
+  <svg class="agent-graph" viewBox="0 0 860 656" role="img" aria-label="How ChemSafe Agent works" aria-describedby="graph-desc">
+    <desc id="graph-desc">A chemical safety request is either complex or simple. A complex request goes to the planning agent, which proposes a plan for your approval. A simple or follow-up question goes straight to the execute agent. The execute agent writes Python and uses regulatory databases, predictive models, cheminformatics tools and literature and SOP search, and a critic agent reviews long runs. The summary agent then writes a source-attributed report.</desc>
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5 9 5 1 8.5z" fill="#fff"/></marker>
+    </defs>
+    <g class="edges">
+      <path class="edge" d="M330 50V110" marker-end="url(#ah)"/>
+      <path class="edge dash" d="M200 30H60V299H160" marker-end="url(#ah)"/>
+      <path class="edge" d="M330 186V270" marker-end="url(#ah)"/>
+      <path class="edge" d="M200 328V370" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <path class="edge" d="M500 299H545V85H590" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <path class="edge" d="M500 299H545V247H590" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <path class="edge" d="M500 299H545V409H590" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <path class="edge" d="M500 299H545V571H590" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <path class="edge" d="M330 328V490" marker-end="url(#ah)"/>
+      <path class="edge" d="M330 548V600" marker-end="url(#ah)"/>
+    </g>
+    <text class="t-edge" x="342" y="94">complex</text>
+    <text class="t-edge" x="72" y="200">simple</text>
+    <text class="t-edge" x="188" y="354" text-anchor="end">review</text>
+    <text class="t-edge" x="342" y="420">findings</text>
+    <rect class="n" style="--d:0s" x="200" y="10" width="260" height="40" rx="20"/>
+    <text class="t-title" x="330" y="36" text-anchor="middle">Chemical safety request</text>
+    <rect class="n" style="--d:2s" x="200" y="110" width="260" height="76" rx="4"/>
+    <text class="t-title" x="220" y="140">Planning agent</text>
+    <text class="t-sub" x="220" y="162">Drafts a plan and waits</text>
+    <text class="t-sub" x="220" y="179">for your approval</text>
+    <rect class="n" style="--d:3.2s" x="160" y="270" width="340" height="58" rx="4"/>
+    <text class="t-title" x="330" y="296" text-anchor="middle">Execute agent</text>
+    <text class="t-sub" x="330" y="316" text-anchor="middle">writes Python in a restricted sandbox</text>
+    <rect class="n" style="--d:6.4s" x="20" y="370" width="240" height="58" rx="4"/>
+    <text class="t-title" x="40" y="396">Critic agent</text>
+    <text class="t-sub" x="40" y="416">checks evidence on long runs</text>
+    <rect class="n" style="--d:4.4s" x="590" y="10" width="260" height="150" rx="4"/>
+    <text class="t-title" x="610" y="42">Database traversal</text>
+    <path class="rule" d="M610 56H830"/>
+    <text class="t-tool" x="610" y="86">ECHA CHEM</text>
+    <text class="t-tool" x="610" y="109">PubChem</text>
+    <text class="t-tool" x="610" y="132">NIOSH</text>
+    <text class="t-tool" x="610" y="155">OPCW</text>
+<rect class="n" style="--d:4.6s" x="590" y="172" width="260" height="150" rx="4"/>
+    <text class="t-title" x="610" y="204">Predictive models</text>
+    <path class="rule" d="M610 218H830"/>
+    <text class="t-tool" x="610" y="248">MISTRA SafeChem models</text>
+    <text class="t-tool" x="610" y="271">ADMET-AI</text>
+    <text class="t-tool" x="610" y="294">QSAR modelling</text>
+    <text class="t-tool" x="610" y="317">Applicability domain</text>
+<rect class="n" style="--d:4.8s" x="590" y="334" width="260" height="150" rx="4"/>
+    <text class="t-title" x="610" y="366">Cheminformatics</text>
+    <path class="rule" d="M610 380H830"/>
+    <text class="t-tool" x="610" y="410">RDKit descriptors</text>
+    <text class="t-tool" x="610" y="433">Similarity search</text>
+    <text class="t-tool" x="610" y="456">Data inspection</text>
+    <text class="t-tool" x="610" y="479">Figures</text>
+<rect class="n" style="--d:5.0s" x="590" y="496" width="260" height="150" rx="4"/>
+    <text class="t-title" x="610" y="528">Literature and SOPs</text>
+    <path class="rule" d="M610 542H830"/>
+    <text class="t-tool" x="610" y="572">Literature search</text>
+    <text class="t-tool" x="610" y="595">SOP retrieval</text>
+    <text class="t-tool" x="610" y="618">Weight of evidence</text>
+    <text class="t-tool" x="610" y="641">QPRF drafting</text>
+    <rect class="n" style="--d:9s" x="160" y="490" width="340" height="58" rx="4"/>
+    <text class="t-title" x="330" y="516" text-anchor="middle">Summary agent</text>
+    <text class="t-sub" x="330" y="536" text-anchor="middle">writes the report and cites each source</text>
+    <rect class="n" style="--d:10.5s" x="200" y="600" width="260" height="40" rx="20"/>
+    <text class="t-title" x="330" y="626" text-anchor="middle">Source-attributed answer</text>
+    <g class="pulses">
+      <circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0;0.08;1" path="M330 50V110"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0;0.08"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0;0.08;1" path="M200 30H60V299H160"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0;0.08"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.08;0.18;1" path="M330 186V270"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.08;0.18"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.2;0.3;1" path="M500 299H545V85H590"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.2;0.3"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.2;0.3;1" path="M500 299H545V247H590"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.2;0.3"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.2;0.3;1" path="M500 299H545V409H590"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.2;0.3"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.2;0.3;1" path="M500 299H545V571H590"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.2;0.3"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="1;1;0;0" keyTimes="0;0.4;0.5;1" path="M500 299H545V85H590"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.4;0.5"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="1;1;0;0" keyTimes="0;0.4;0.5;1" path="M500 299H545V247H590"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.4;0.5"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="1;1;0;0" keyTimes="0;0.4;0.5;1" path="M500 299H545V409H590"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.4;0.5"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="1;1;0;0" keyTimes="0;0.4;0.5;1" path="M500 299H545V571H590"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.4;0.5"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.55;0.65;1" path="M200 328V370"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.55;0.65"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="1;1;0;0" keyTimes="0;0.67;0.77;1" path="M200 328V370"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.67;0.77"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.78;0.92;1" path="M330 328V490"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.78;0.92"/></circle><circle class="pulse" r="3.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.92;0.99;1" path="M330 548V600"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.92;0.99"/></circle>
+    </g>
+  </svg>
+  </div>
+  <div class="login-left">
+  <h1>ChemSafeAgent<small>AI Agent for Chemical Safety Assessment</small></h1>
+  <div class="login-form">
+    <h2 id="form-title">Sign in</h2>
+    <p class="sub" id="form-sub">Your runs and files are private to your account.</p>
+    <div class="tabs-inline" role="tablist">
+      <button type="button" role="tab" id="tab-login" aria-selected="true" data-mode="login">Sign in</button>
+      <button type="button" role="tab" id="tab-register" aria-selected="false" data-mode="register">Create account</button>
+    </div>
+    <form id="auth-form" method="post" action="/login" novalidate>
+      <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" required></div>
+      <div class="field" id="password-field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <div class="field" id="confirm-field" hidden><label for="confirm">Repeat password</label><input class="input" id="confirm" name="confirm" type="password" autocomplete="new-password"><span class="hint" id="password-hint"></span></div>
+      <p class="form-message" id="form-message" role="alert"></p>
+      <button class="btn btn-primary btn-block" id="submit" type="submit">Sign in</button>
+    </form>
+  </div>
+  </div>
+  </div>
+  <footer class="login-foot">
+    <div class="partners" aria-label="Partners">
+      <a href="https://www.uu.se/en/" target="_blank" rel="noopener noreferrer"><img src="/static/img/uu_logo.png" alt="Uppsala University"></a>
+      <a href="https://www.eu-parc.eu" target="_blank" rel="noopener noreferrer"><img src="/static/img/parc_logo.png" alt="PARC"></a>
+      <a href="https://www.merckgroup.com/en" target="_blank" rel="noopener noreferrer"><img src="/static/img/merck_logo.png" alt="Merck Life Science"></a>
+      <a href="https://mistrasafechem.se/" target="_blank" rel="noopener noreferrer"><img src="/static/img/safechem.png" alt="Mistra SafeChem"></a>
+      <a href="https://serve.scilifelab.se/" target="_blank" rel="noopener noreferrer"><img src="/static/img/serve_logo.png" alt="SciLifeLab Serve"></a>
+    </div>
+    <p>Read how it works before signing in: the <a href="/documentation">documentation</a> is public.</p>
+  </footer>
+</main>
+<script src="/static/js/common.js"></script>
+<script src="/static/js/login.js"></script>
+</body>
+</html>

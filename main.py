@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.gradio_app import launch
+from app.web.server import launch
 
 
 if __name__ == "__main__":

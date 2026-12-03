@@ -82,7 +82,7 @@ import pandas as pd
 from scripts.chem_standardize import standardize_molecules
 from scripts.TPO_inhibition import TPO_inhibition
 
-df = pd.read_csv("/full/path/compounds.csv").dropna(subset=["SMILES"])
+df = pd.read_csv(input_path("compounds.csv")).dropna(subset=["SMILES"])
 df["std_smiles"] = [m.canonical_smiles for m in standardize_molecules(df["SMILES"])]
 df = df[df["std_smiles"].notna()].reset_index(drop=True)
 

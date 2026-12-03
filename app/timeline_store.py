@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import time
 from typing import Any, Dict, Optional
 
 from app.conversation_store import load_timeline, save_timeline
@@ -13,10 +12,6 @@ from app.ui.chat_timeline import (
 )
 
 TIMELINE_STATE_VERSION = 1
-
-# How long a detached run may buffer timeline changes before writing. Every event
-# used to cost a load + rebuild + save round trip, hundreds over a long run.
-DETACHED_FLUSH_SECONDS = 2.0
 
 # Saves per thread since startup. A page following a run that another page
 # started compares this with what it last loaded instead of re-reading the
@@ -88,56 +83,3 @@ async def persist(thread_id: Optional[str], state: UIState) -> None:
     if not thread_id or not state.user_id:
         return
     await _save(state.user_id, thread_id, state)
-
-
-async def load_detached(user_id: str, thread_id: str) -> UIState:
-    """A standalone UIState carrying only this thread's rendered timeline.
-
-    Used while the user is looking at a different conversation: the run keeps
-    writing into this object instead of into the session state they can see.
-    """
-    detached = UIState()
-    detached.user_id = user_id
-    payload = await load_timeline(user_id, thread_id)
-    apply_snapshot(detached, payload)
-    return detached
-
-
-class DetachedTimelineWriter:
-    """Buffers timeline updates for a run whose thread nobody is watching.
-
-    Holds one in-memory `UIState` for the whole detached stretch and flushes it
-    on a timer, rather than reloading and rewriting the entire timeline for
-    every streamed event.
-    """
-
-    def __init__(self, user_id: str, thread_id: str) -> None:
-        self._user_id = user_id
-        self._thread_id = thread_id
-        self._state: Optional[UIState] = None
-        self._dirty = False
-        self._last_flush = 0.0
-
-    async def state(self) -> UIState:
-        if self._state is None:
-            self._state = await load_detached(self._user_id, self._thread_id)
-            self._last_flush = time.monotonic()
-        return self._state
-
-    def mark_dirty(self) -> None:
-        self._dirty = True
-
-    async def maybe_flush(self, *, force: bool = False) -> None:
-        if not self._dirty or self._state is None:
-            return
-        now = time.monotonic()
-        if not force and now - self._last_flush < DETACHED_FLUSH_SECONDS:
-            return
-        await _save(self._user_id, self._thread_id, self._state)
-        self._dirty = False
-        self._last_flush = now
-
-    def discard(self) -> None:
-        """Drop the buffer after the viewer reattached and took over."""
-        self._state = None
-        self._dirty = False

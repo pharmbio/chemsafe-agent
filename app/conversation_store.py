@@ -166,6 +166,17 @@ async def create_thread(user_id: str, title: Optional[str] = None) -> Conversati
     )
 
 
+async def ensure_blank_thread(user_id: str) -> ConversationMeta:
+    """Return the user's existing empty conversation, or create one if there is none."""
+    await _ensure_schema()
+    await _migrate_legacy_threads(user_id)
+    rows = await _repo.list_threads(_to_uuid(user_id))
+    for row in rows:
+        if not row.get("ui_timeline"):
+            return _row_to_meta(row)
+    return await create_thread(user_id)
+
+
 async def update_thread_title(user_id: str, thread_id: str, title: str) -> None:
     await _ensure_schema()
     await _repo.update_thread_title(
@@ -200,3 +211,12 @@ async def save_timeline(user_id: str, thread_id: str, timeline) -> None:
             updated_at=timestamp,
         )
     await _repo.update_thread_timeline(user_uuid, thread_id, timeline if timeline is not None else [])
+
+
+async def owns_thread(user_id: str, thread_id: str) -> bool:
+    """Whether this conversation exists and belongs to the user."""
+    await _ensure_schema()
+    try:
+        return bool(await _repo.get_thread(_to_uuid(user_id), thread_id))
+    except ValueError:
+        return False

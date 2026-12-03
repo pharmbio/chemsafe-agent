@@ -1,6 +1,4 @@
 from __future__ import annotations
-import gradio as gr
-from gradio.components.chatbot import ChatMessage
 import time
 from copy import deepcopy
 from html import escape
@@ -10,7 +8,7 @@ from markdown_it import MarkdownIt
 
 _markdown_to_html = None
 
-from app.state import UIState
+from app.state import ChatMessage, UIState
 from app.ui import tool_display
 from app.ui.formatters import _derive_message_id
 
@@ -78,10 +76,12 @@ _FINDING_SEVERITIES = {"blocking": "Blocking", "advisory": "Advisory"}
 TIMELINE_SNAPSHOT_VERSION = 1
 
 _MARKDOWN_IT_RENDERER = (
+    # Tables are not part of CommonMark; the summary agent writes them for limits and
+    # classifications, and without this rule they show as rows of pipes.
     MarkdownIt(
         "commonmark",
         {"breaks": True, "html": False},
-    )
+    ).enable("table")
     if MarkdownIt is not None
     else None
 )
@@ -598,10 +598,7 @@ def _refresh_block_message(state: UIState, block_id: str) -> None:
         return
     # Always HTML: mixing the two meant a block's typography changed the moment it
     # gained its first tool call.
-    state.messages[idx].content = gr.HTML(
-        value=_render_block_html(block["items"], agent_name=block.get("agent_name", "")),
-        container=False,
-    )
+    state.messages[idx].content = _render_block_html(block["items"], agent_name=block.get("agent_name", ""))
 
 
 def _restore_tool_lookup_for_block(state: UIState, block: Dict[str, Any]) -> None:
