@@ -74,7 +74,7 @@ docker build --platform linux/amd64 -t chemsafeagent:trial .
 docker run --rm -it --env-file .env -p 7860:7860 chemsafeagent:trial
 ```
 
-Open [http://localhost:7860](http://localhost:7860) to access the Gradio application.
+Open [http://localhost:7860](http://localhost:7860). The web UI and API are served by the same container.
 
 ### Daily Usage
 
@@ -95,12 +95,12 @@ docker run --rm -it --env-file .env -p 7860:7860 chemsafeagent:trial
 ## Project Structure
 ```
 chemsafe-agent/
-├── app/            # Gradio UI, streaming, auth, and file-download routes
+├── app/            # Web UI (static pages), JSON/event-stream API, run driver
 ├── core/           # Agent graph, prompts, tools, and domain skills
 ├── backend/        # Persistence, path sandbox, auth, and SOP RAG
 ├── persistence/    # Scoped data, results, and memory roots
 ├── images/         # Diagrams and logos
 ├── Dockerfile      # Self-contained build (pre-caches the RAG embedding model)
 ├── requirements.txt
-└── main.py         # Entry point (launches the Gradio app)
+└── main.py         # Entry point (launches the web app)
 ```
