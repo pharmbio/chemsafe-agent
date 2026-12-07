@@ -23,6 +23,7 @@ import inspect
 import logging
 import math
 import re
+import contextvars
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -1343,6 +1344,23 @@ def evaluate_with(
             context.__exit__(None, None, None)
 
 
+# Called as `wrapper(module_name, attribute_name, value)` for each attribute copied into a module the
+# interpreted code imports, and returns what to offer in its place. Set by the application to guard
+# libraries whose file access Python cannot see, and to hand out the few trusted entry points in a
+# form the agent cannot use to leave its scope (see `backend/utils/scope_trusted.py`).
+ATTRIBUTE_WRAPPER = None
+
+
+def set_attribute_wrapper(wrapper) -> None:
+    """Install the function that may replace an attribute of an imported module.
+
+    `wrapper(module_name, attribute_name, value)` returns what to offer in place of `value`;
+    None means no wrapping.
+    """
+    global ATTRIBUTE_WRAPPER
+    ATTRIBUTE_WRAPPER = wrapper
+
+
 def get_safe_module(raw_module, authorized_imports, visited=None):
     """Creates a safe copy of a module or returns the original if it's a function"""
     # If it's a function or non-module object, return it directly
@@ -1388,6 +1406,8 @@ def get_safe_module(raw_module, authorized_imports, visited=None):
                 if not check_module_authorized(sub_name, authorized_imports):
                     continue
                 attr_value = get_safe_module(attr_value, authorized_imports, visited=visited)
+            elif ATTRIBUTE_WRAPPER is not None:
+                attr_value = ATTRIBUTE_WRAPPER(module_name, attr_name, attr_value)
         except Exception as e:
             # lazy / dynamic loading module -> INFO log and skip
             logger.info(
@@ -2029,10 +2049,14 @@ def _call_with_timeout(func, timeout: Optional[float]):
         return func()
 
     box: Dict[str, Any] = {}
+    # A new thread inherits no context variables. The caller's (current user and conversation,
+    # which skill helpers read) must follow the code into the worker, or a helper would resolve
+    # its default output folder to a shared "anonymous" one.
+    context = contextvars.copy_context()
 
     def target():
         try:
-            box["value"] = func()
+            box["value"] = context.run(func)
         except BaseException as exc:  # noqa: BLE001 - surfaced to the caller
             box["error"] = exc
 
@@ -2079,6 +2103,7 @@ def local_python_executor(
     variables: Optional[Dict[str, Any]] = None,
     session_key: str = DEFAULT_SESSION_KEY,
     timeout: Optional[float] = DEFAULT_EXECUTION_TIMEOUT_SECONDS,
+    run_guard=None,
 ):
     """
     Executes Python code in a sandboxed environment with restricted imports for security.
@@ -2109,6 +2134,10 @@ def local_python_executor(
         timeout (Optional[float]):
             Wall-clock budget in seconds for this call. On expiry the session is
             dropped and ExecutionTimeout is raised. Pass None to disable.
+        run_guard (Optional[Callable]):
+            Takes the function that runs the code and returns a wrapped one. It is applied
+            inside the worker thread, which is the only place per-call context (such as the
+            file-scope check) can be set, because a new thread inherits none.
     
     Returns:
         Any: The result of the last statement in the executed code. If the code raises
@@ -2166,9 +2195,10 @@ def local_python_executor(
     try:
         if variables:
             executor.send_variables(variables)
-        output, logs, is_final_answer = _call_with_timeout(
-            lambda: executor(code_action=code), timeout
-        )
+        work = lambda: executor(code_action=code)
+        if run_guard is not None:
+            work = run_guard(work)
+        output, logs, is_final_answer = _call_with_timeout(work, timeout)
     except ExecutionTimeout:
         # The worker may still be stuck in a blocking call holding this
         # interpreter. Drop the session so the next call gets a clean one
@@ -2190,6 +2220,7 @@ __all__ = [
     "LocalPythonExecutor",
     "local_python_executor",
     "reset_executor_state",
+    "set_attribute_wrapper",
     "set_max_executor_sessions",
     "ExecutionTimeout",
     "DEFAULT_EXECUTION_TIMEOUT_SECONDS",

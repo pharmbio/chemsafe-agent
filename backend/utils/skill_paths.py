@@ -5,8 +5,9 @@ import types
 from collections import Counter
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-SKILLS_DIR = REPO_ROOT / "skills"
+from app.config import REPO_ROOT, SKILLS_ROOT
+
+SKILLS_DIR = SKILLS_ROOT
 
 SCRIPTS_ALIAS = "scripts"
 _ALIAS_MARKER = "__chemsafe_skill_scripts__"
@@ -39,6 +40,9 @@ def find_skill_files(relative_path: str | Path) -> list[Path]:
     relative = Path(relative_path)
     if relative.is_absolute() or ".." in relative.parts:
         return []
+    # `skills/<skill>/SKILL.md`, as the repository lays it out, means the same as `<skill>/SKILL.md`
+    if relative.parts and relative.parts[0] == SKILLS_DIR.name and len(relative.parts) > 1:
+        relative = Path(*relative.parts[1:])
 
     qualified = SKILLS_DIR / relative
     if qualified.is_file():

@@ -27,7 +27,7 @@ Use the appropriate library based on file type:
 
 If the file type is ambiguous, inspect the first few raw bytes before loading:
 ```python
-with open(filepath, "rb") as f:
+with open(input_path("<file name>"), "rb") as f:
     print(f.read(500))
 ```
 
@@ -63,7 +63,7 @@ cursor.execute("PRAGMA foreign_key_list(table_name)")
 
 **Text/logs:**
 ```python
-with open(filepath) as f:
+with open(input_path("<file name>")) as f:
     for line in itertools.islice(f, 10):  # sample first 10 lines
         print(line)
 # Identify: delimiter, timestamp format, log level pattern, field count per line

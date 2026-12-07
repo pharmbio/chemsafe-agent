@@ -10,6 +10,11 @@ from app.config import RESULTS_ROOT
 from backend.utils.storage_paths import thread_folder_name
 
 
+# What a missing user or conversation falls back to for read-only lookups. `python_executor`
+# refuses to run without both rather than use these.
+ANONYMOUS_USER = "anonymous-user"
+DEFAULT_CONVERSATION = "default-thread"
+
 _conversation_id_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
     "chemsafe_conversation_id",
     default=None,

@@ -103,7 +103,7 @@ The protocols below are mandatory and apply to every figure.
 
 ```python
 # ALWAYS save SVG (vector)
-fig.savefig("somewhere/figure_name.svg", format="svg")
+fig.savefig(prepare_output_path("figure_name.svg"), format="svg")
 plt.close()
 ```
 

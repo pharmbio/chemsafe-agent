@@ -5,8 +5,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DEBIAN_FRONTEND=noninteractive \
-    GRADIO_SERVER_NAME="0.0.0.0" \
-    GRADIO_SERVER_PORT=7860
+    SERVER_HOST="0.0.0.0" \
+    SERVER_PORT=7860
 
 ENV USER=chemsafeagent
 ENV HOME=/home/$USER
@@ -72,8 +72,11 @@ RUN chown -R $USER:$USER $HOME
 # Create a single volume mount for all persistent artifacts
 VOLUME ["/home/chemsafeagent/app/persistence"]
 
-# Expose Gradio port
+# One port: the web pages and the JSON/event API
 EXPOSE 7860
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fsS http://localhost:${SERVER_PORT}/health || exit 1
 
 # Default command
 USER $USER

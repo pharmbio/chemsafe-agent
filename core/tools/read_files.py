@@ -4,18 +4,12 @@ from typing import Optional
 from langchain.tools import tool
 
 from app.config import (
-    DATA_ROOT,
-    MEMORY_ROOT,
     READ_FILES_PREVIEW_HEAD_LINES,
     READ_FILES_PREVIEW_TAIL_LINES,
     READ_FILES_PREVIEW_THRESHOLD_CHARS,
-    RESULTS_ROOT,
 )
-from backend.utils.output_paths import conversation_output_root, get_current_conversation_id, get_current_user_id
+from backend.utils.scope_policy import ScopeViolation, build_policy
 from backend.utils.skill_paths import SKILLS_DIR, find_skill_files
-from backend.utils.storage_paths import thread_data_root
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Machine-generated or record-structured content; reading one end to end is almost
 # never how you get the answer out.
@@ -42,21 +36,34 @@ _STRUCTURED_KINDS = {
 
 
 def _resolve_file_path(file_path: str) -> Path:
-    candidate = Path(file_path).expanduser()
+    """Find the file a path names, and refuse one outside what the agent may read.
+
+    The same policy as `python_executor` decides: this conversation's uploads and outputs, and
+    the skills. The repository, `.env`, other conversations and the rest of the machine are not
+    readable here, whatever the path looks like.
+    """
+    policy = build_policy()
+    text = str(file_path).strip()
+    if not text:
+        raise ValueError("file_path is empty.")
+    candidate = Path(text).expanduser() if text.startswith("~") else Path(text)
+
     if candidate.is_absolute():
-        resolved = candidate.resolve(strict=True)
+        target = candidate
     else:
-        resolved = _resolve_relative_path(candidate).resolve(strict=True)
-    _assert_allowed_read_path(resolved)
-    return resolved
+        target = _resolve_relative_path(candidate, policy)
+    try:
+        resolved = policy.require(target, "read", event="read_files", system=False)
+    except ScopeViolation as exc:
+        raise PermissionError(str(exc)) from exc
+    resolved_path = Path(resolved)
+    if not resolved_path.exists():
+        raise FileNotFoundError(text)
+    return resolved_path
 
 
-def _resolve_relative_path(candidate: Path) -> Path:
-    """Resolve a relative path against the repository, then against skill dirs."""
-    repo_candidate = REPO_ROOT / candidate
-    if repo_candidate.exists():
-        return repo_candidate
-
+def _resolve_relative_path(candidate: Path, policy) -> Path:
+    """Resolve a relative path against the skills, then the conversation's own files."""
     matches = find_skill_files(candidate)
     if len(matches) == 1:
         return matches[0]
@@ -66,8 +73,10 @@ def _resolve_relative_path(candidate: Path) -> Path:
             f"{candidate} matches several skills. Qualify it with the skill name: {owners}"
         )
 
-    # Nothing matched; let the caller surface the usual "does not exist" error.
-    return repo_candidate
+    found = policy.find_input(str(candidate))
+    if found:
+        return Path(found)
+    raise FileNotFoundError(str(candidate))
 
 
 def _is_relative_to(path: Path, root: Path) -> bool:
@@ -76,26 +85,6 @@ def _is_relative_to(path: Path, root: Path) -> bool:
     except ValueError:
         return False
     return True
-
-
-def _assert_allowed_read_path(path: Path) -> None:
-    resolved_path = path.resolve()
-    user_id = get_current_user_id() or "anonymous-user"
-    conversation_id = get_current_conversation_id() or "default-thread"
-    allowed_data_root = thread_data_root(conversation_id, user_id=user_id, create=False).resolve()
-    allowed_output_root = conversation_output_root(conversation_id, user_id=user_id).resolve()
-    managed_roots = (DATA_ROOT.resolve(), RESULTS_ROOT.resolve(), MEMORY_ROOT.resolve())
-
-    if _is_relative_to(resolved_path, allowed_data_root) or _is_relative_to(resolved_path, allowed_output_root):
-        return
-
-    if any(_is_relative_to(resolved_path, managed_root) for managed_root in managed_roots):
-        raise PermissionError(
-            "Read access to persisted data is limited to the active thread's data and output scope."
-        )
-
-    if not _is_relative_to(resolved_path, REPO_ROOT.resolve()):
-        raise PermissionError("Read access is limited to repository files and the active thread scope.")
 
 
 def _describe_kind(path: Path) -> str:
@@ -164,10 +153,12 @@ def _preview(path: Path, display_path: str, text: str) -> str:
 def read_files(file_path: str, offset: int = 0, limit: Optional[int] = None):
     """Read a UTF-8 text file, optionally a specific line range.
 
-    Accepts an absolute path, a repository-relative path, or a skill-relative
-    path such as `references/pubchem.md` or `cheminformatics/SKILL.md`. Qualify a
-    skill-relative path with the skill name (`<skill>/references/<file>.md`) when
-    several skills share the same file name.
+    Reads only skills and this conversation's own files (uploads and outputs); a
+    path anywhere else is refused. Accepts a skill-relative path such as
+    `references/pubchem.md` or `cheminformatics/SKILL.md` (qualify it with the skill
+    name, `<skill>/references/<file>.md`, when several skills share the file name),
+    the name or relative path of an uploaded or generated file, or an absolute path
+    to one of those.
 
     Args:
         file_path: Path to read.
