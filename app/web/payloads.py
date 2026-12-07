@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from langchain_core.utils.json import parse_partial_json
+
 from app.files import list_upload_files
 from app.config import DATA_ROOT, RESULTS_ROOT, logger
 from app.state import UIState
@@ -54,6 +56,36 @@ def _variant(agent_name: str) -> str:
     return "activity"
 
 
+def _critic_verdict(agent: str, items: List[Dict[str, Any]]) -> Optional[str]:
+    '''`accepted` or `revised` for a critic block, None while unknown or for any other agent.
+
+    The critic writes its verdict as JSON (`decision`); the node that applies it writes a
+    headline ("accepted", "sent back"). Either is enough, so a block read from an older
+    timeline still gets a verdict.
+    '''
+
+    if agent not in ("critic_agent", "critic_review"):
+        return None
+    texts = [str(item.get("content") or "") for item in items if item.get("type") == "message"]
+    text = texts[-1].strip() if texts else ""
+    if not text:
+        return None
+    if agent == "critic_agent":
+        if not text.startswith("{"):
+            return None
+        try:
+            decision = (parse_partial_json(text) or {}).get("decision")
+        except (ValueError, AttributeError):
+            return None
+        return {"accept": "accepted", "revise": "revised"}.get(str(decision or ""))
+    lowered = text.lower()
+    if "sent back" in lowered or "reopened" in lowered:
+        return "revised"
+    if "accepted" in lowered or "review passed" in lowered:
+        return "accepted"
+    return None
+
+
 def entry_payload(state: UIState, index: int) -> Dict[str, Any]:
     '''One transcript entry as the browser renders it.
 
@@ -88,6 +120,7 @@ def entry_payload(state: UIState, index: int) -> Dict[str, Any]:
         "tool_count": len(calls),
         "last_tool": calls[-1].get("label") if calls else None,
         "failed_tools": sum(1 for call in calls if call.get("status") == "error"),
+        "verdict": _critic_verdict(agent, items),
         "html": str(message.content or ""),
     }
 

@@ -24,6 +24,7 @@
     threads: [], currentId: null, running: false, startedAt: null,
     entries: [], plan: null, files: [], approval: null,
     pending: new Set(), pendingFor: null, tab: "monitor", selectedFile: null, stream: null, streamFor: null,
+    reported: new Set(), reportedKey: "", scrolledFor: null,
   };
 
   // ---- Small helpers ------------------------------------------------------
@@ -56,8 +57,8 @@
     for (const thread of state.threads) {
       const row = h("div", { class: "thread", role: "listitem", tabindex: "0", "aria-current": String(thread.id === state.currentId) }, [
         h("div", { style: "min-width:0" }, [
-          h("div", { class: "thread-title", text: thread.title }),
-          h("div", { class: "thread-meta", text: (thread.running ? "Running · " : "") + formatWhen(thread.updated_at) }),
+          h("div", { class: "thread-title", title: thread.title, text: thread.title }),
+          h("div", { class: "thread-meta", text: (thread.running ? "Running · " : "") + "Updated " + formatWhen(thread.updated_at) }),
         ]),
         h("button", {
           class: "thread-delete", type: "button", "aria-label": "Delete " + thread.title, text: "Delete",
@@ -81,9 +82,11 @@
   }
 
   function resetView() {
-    Object.assign(state, { entries: [], plan: null, files: [], approval: null, running: false, startedAt: null, selectedFile: null });
+    Object.assign(state, { entries: [], plan: null, files: [], approval: null, running: false, startedAt: null, selectedFile: null, scrolledFor: null });
     history.replaceState(null, "", location.pathname);
+    el.preview.replaceChildren(h("div", { class: "preview-body muted", text: "Select a file to preview it." }));
     renderAll();
+    selectTab("monitor");
   }
 
   async function newTask() {
@@ -102,7 +105,10 @@
     history.replaceState(null, "", "#" + encodeURIComponent(id));
     renderThreads();
     try {
+      state.selectedFile = null;
+      el.preview.replaceChildren(h("div", { class: "preview-body muted", text: "Select a file to preview it." }));
       applySync(await api("/api/threads/" + encodeURIComponent(id)));
+      selectTab("monitor");
       if (state.running) openStream(id);
     } catch (error) {
       fail(error);
@@ -131,7 +137,7 @@
         case "sync": applySync(event); break;
         case "entries": applyEntries(event.entries); break;
         case "plan": state.plan = event.plan; renderMonitor(); break;
-        case "files": state.files = event.files; renderFiles(); break;
+        case "files": state.files = event.files; renderFiles(); renderMonitor(); break;
         case "approval": state.approval = event.approval; renderApproval(); renderComposer(); break;
         case "done": finishRun(id); break;
       }
@@ -166,6 +172,8 @@
     renderTranscript(changed);
     renderMonitor();
     renderComposer();
+    if (updateReported()) renderFiles();
+    renderHeader();
   }
 
   // ---- Rendering ----------------------------------------------------------
@@ -183,12 +191,21 @@
   function renderHeader() {
     const thread = current();
     el.title.textContent = thread ? thread.title : "New task";
+    el.title.title = thread ? thread.title : "";
     const bits = [];
     if (state.running) bits.push("Running");
     else if (state.approval) bits.push("Waiting for your approval");
-    else if (state.entries.length) bits.push("Idle");
+    else if (state.entries.some(Boolean)) bits.push(endState());
     if (thread) bits.push("Started " + formatWhen(thread.created_at));
     el.sub.textContent = bits.join(" · ");
+  }
+
+  // How a run that is no longer going ended, for the line under the title.
+  function endState() {
+    const last = [...state.entries].reverse().find(Boolean);
+    if (last && last.variant === "error") return "Stopped with an error";
+    if (last && last.variant === "notice" && /stopped|interrupted/i.test(last.title || "")) return "Stopped";
+    return "Completed";
   }
 
   function renderApproval() {
@@ -232,25 +249,167 @@
     } catch (error) { fail(error); }
   }
 
+  const CARD_VARIANTS = { report: "Report", plan: "Plan for review", error: "", notice: "" };
+  let monitorKey = null;
+
   // Summary tab -----------------------------------------------------------
 
   function chip(status, label) { return h("span", { class: "chip", "data-state": status, text: label || status }); }
   const STEP_LABEL = { pending: "Pending", active: "In progress", done: "Done", blocked: "Blocked", skipped: "Skipped" };
 
-  let monitorKey = null;
-  const CARD_VARIANTS = { report: "Report", plan: "Plan for review", error: "", notice: "" };
+  // Internal node names are not for the reader: say what each stage is. Old runs keep
+  // the title they were saved with, so this is keyed on the agent, not the stored title.
+  const DISPLAY_NAME = { critic_agent: "Critic review", critic_review: "Critic review", approval_ack: "Plan approved" };
+  const HIDDEN_IN_PROGRESS = new Set(["approval_ack", "critic_gate"]);
+  const CRITIC_AGENTS = new Set(["critic_agent", "critic_review"]);
+  const displayName = (entry) => DISPLAY_NAME[entry.agent] || entry.title;
+
+  // One word per stage: Running or Done; a critic says what it decided. Failed tool
+  // calls are not counted here, they belong to the Detail trace.
+  function statusInfo(entry) {
+    if (entry.status === "pending") return { state: "active", label: "Running" };
+    if (CRITIC_AGENTS.has(entry.agent)) {
+      if (entry.verdict === "accepted") return { state: "done", label: "Accepted" };
+      if (entry.verdict === "revised") return { state: "revised", label: "Revised" };
+    }
+    return { state: "done", label: "Done" };
+  }
+  const statusChip = (entry) => { const info = statusInfo(entry); return chip(info.state, info.label); };
+
+  // The critic's verdict is applied by a second node right after it. Fold the two into
+  // one row so the reader sees one review, not "Critics Agent" followed by "Criticise".
+  function progressRows(entries) {
+    const rows = [];
+    for (const entry of entries) {
+      if (HIDDEN_IN_PROGRESS.has(entry.agent)) continue;
+      const previous = rows[rows.length - 1];
+      if (entry.agent === "critic_review" && previous && previous.agent === "critic_agent") {
+        rows[rows.length - 1] = Object.assign({}, previous, {
+          verdict: previous.verdict || entry.verdict,
+          duration: (previous.duration || 0) + (entry.duration || 0),
+        });
+        continue;
+      }
+      rows.push(entry);
+    }
+    return rows;
+  }
+
+  // Open/closed state of the collapsible cards survives a re-render; the default is
+  // chosen per render (open while there is something to decide or watch).
+  const cardOpen = new Map();
+  function collapsible(key, defaultOpen, className, summaryChildren, body) {
+    const node = h("details", { class: className }, [h("summary", {}, summaryChildren), body]);
+    node.open = cardOpen.has(key) ? cardOpen.get(key) : defaultOpen;
+    node.addEventListener("toggle", () => cardOpen.set(key, node.open));
+    return node;
+  }
 
   function activityTable(rows) {
     return h("table", { class: "table activity" }, [
-      h("thead", {}, h("tr", {}, [h("th", { text: "Agent" }), h("th", { text: "Status" }), h("th", { class: "num", text: "Time" }), h("th", { class: "num", text: "Tool calls" }), h("th", { text: "Latest action" })])),
+      h("thead", {}, h("tr", {}, [h("th", { text: "Stage" }), h("th", { text: "Status" }), h("th", { class: "num", text: "Time" }), h("th", { class: "num", text: "Tool calls" }), h("th", { text: "Last tool call" })])),
       h("tbody", {}, rows.map((b) => h("tr", { "data-selectable": "", onclick: () => jumpToBlock(b) }, [
-        h("td", { text: b.title }),
-        h("td", {}, b.status === "pending" ? chip("active", "Running") : (b.failed_tools ? chip("error", b.failed_tools + " failed") : chip("done", "Done"))),
+        h("td", { text: displayName(b) }),
+        h("td", {}, statusChip(b)),
         h("td", { class: "num", text: b.duration != null ? formatDuration(b.duration) : "" }),
         h("td", { class: "num", text: b.tool_count || "" }),
-        h("td", { class: "muted", text: b.last_tool || "" }),
+        h("td", { class: "muted cell-clip", title: b.last_tool || "", text: b.last_tool || "" }),
       ]))),
     ]);
+  }
+
+  // The plan as the executor saw it, once the run is over: the one place the plan's
+  // numbered steps and the stages above meet.
+  function planStepsTable(plan) {
+    return h("table", { class: "table plan-steps" }, [
+      h("thead", {}, h("tr", {}, [h("th", { text: "#" }), h("th", { text: "Plan step" }), h("th", { text: "Status" }), h("th", { text: "Note" })])),
+      h("tbody", {}, plan.steps.map((s) => h("tr", {}, [
+        h("td", { class: "step-num", text: s.number }),
+        h("td", { text: s.title }),
+        h("td", {}, chip(s.status, STEP_LABEL[s.status])),
+        h("td", { class: "muted", text: s.note }),
+      ]))),
+    ]);
+  }
+
+  function progressCard(rows, key, withPlan) {
+    const running = rows.some((r) => r.status === "pending");
+    const total = rows.reduce((sum, r) => sum + (r.duration || 0), 0);
+    const meta = rows.length + (rows.length === 1 ? " stage" : " stages") + (total ? " · " + formatDuration(total) : "");
+    const body = h("div", { class: "stage-body" });
+    if (withPlan) body.append(h("div", { class: "section-title", text: "Plan steps" }), planStepsTable(state.plan), h("div", { class: "section-title", text: "Stages" }));
+    body.append(activityTable(rows));
+    return collapsible(key, running, "stage stage-progress", [
+      h("span", { class: "stage-label", text: "Progress" }),
+      running ? chip("active", "Running") : chip("done", "Done"),
+      h("span", { class: "stage-meta", text: meta }),
+    ], body);
+  }
+
+  // The plan card. The model's own wording is kept; only what cannot be styled away is
+  // tidied: a rule above it, a clipboard emoji, wrongly paired quotes, and a closing
+  // "Please review…" line that is a question only while the plan is waiting for you.
+  function tidyPlan(root, awaiting) {
+    for (const rule of root.querySelectorAll("hr")) rule.remove();
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      node.nodeValue = node.nodeValue.replace(/^\s*📋\s*/, "").replace(/”([^”“\n]{1,40})”/g, "“$1”");
+    }
+    const asks = [...root.querySelectorAll("*")].filter((node) => /^please review/i.test(node.textContent.trim()) && ![...node.children].some((c) => /^please review/i.test(c.textContent.trim())));
+    const ask = asks[asks.length - 1];
+    if (!ask) return;
+    if (awaiting) { ask.classList.add("plan-callout"); return; }
+    const parent = ask.parentElement;
+    ask.remove();
+    if (parent && parent !== root && !parent.textContent.trim() && !parent.children.length) parent.remove();
+  }
+
+  function planCard(entry, awaiting, superseded, hasLater) {
+    const body = h("div", { class: "report-view plan-body", html: entry.html });
+    tidyPlan(body, awaiting);
+    const label = awaiting ? "Plan for review" : superseded ? "Earlier draft of the plan" : "Plan";
+    const status = entry.status === "pending" ? chip("active", "Drafting") : awaiting ? chip("active", "Needs your approval") : (!superseded && hasLater ? chip("done", "Approved") : null);
+    return collapsible("plan:" + entry.i, !superseded, "stage stage-plan", [h("span", { class: "stage-label", text: label }), status], body);
+  }
+
+  const openFile = (file) => { selectTab("files"); previewFile(file); };
+
+  // A file the report names in code style becomes a link to it in the Files tab.
+  function linkFiles(root) {
+    const byName = new Map();
+    for (const f of state.files) if (!byName.has(f.name) || f.role !== "upload") byName.set(f.name, f);
+    for (const code of [...root.querySelectorAll("code")]) {
+      if (code.closest("pre")) continue;
+      const file = byName.get(code.textContent.trim());
+      if (!file) continue;
+      const link = h("button", { type: "button", class: "file-link", title: "Open " + file.name + " in the Files tab", onclick: () => openFile(file) });
+      code.replaceWith(link);
+      link.append(code);
+    }
+  }
+
+  function reportCard(entry) {
+    const view = h("div", { class: "report-view", html: entry.html });
+    // The summary agent's own file reads are how it got the facts, not part of the
+    // answer: keep them, folded, after it.
+    const reads = [...view.querySelectorAll(".tool-entry")];
+    let sources = null;
+    if (reads.length) {
+      const list = h("div", { class: "sources-list" });
+      sources = collapsible("sources:" + entry.i, false, "sources", [h("span", { text: "Sources read to write this report (" + reads.length + ")" })], list);
+      list.append(...reads);
+    }
+    linkFiles(view);
+    const card = h("section", { class: "stage stage-report", "data-report": entry.i }, [
+      h("div", { class: "stage-head" }, [h("span", { class: "stage-label", text: "Report" + (entry.status === "pending" ? " (writing)" : "") })]),
+      view,
+    ]);
+    if (sources) card.append(sources);
+    return card;
+  }
+
+  function noticeCard(entry) {
+    return h("section", { class: "stage stage-" + entry.variant }, h("div", { class: "report-view", html: entry.html }));
   }
 
   // The task monitor: plan progress while a run is in flight. It is built only while
@@ -276,21 +435,12 @@
         h("ul", {}, plan.constraints.map((c) => h("li", { text: c }))),
       ]));
     }
-    box.append(h("table", { class: "table" }, [
-      h("thead", {}, h("tr", {}, [h("th", { text: "#" }), h("th", { text: "Step" }), h("th", { text: "Status" }), h("th", { text: "Note" })])),
-      h("tbody", {}, plan.steps.map((s) => h("tr", {}, [
-        h("td", { class: "step-num", text: s.number }),
-        h("td", { text: s.title }),
-        h("td", {}, chip(s.status, STEP_LABEL[s.status])),
-        h("td", { class: "muted", text: s.note }),
-      ]))),
-    ]));
+    box.append(planStepsTable(plan));
     return box;
   }
 
-  // Summary: the conversation by turn. Your message, then what the agents did in
-  // response (one row per agent), with the plan and the report shown in full where
-  // they were produced. The task monitor closes the list while a run is going.
+  // Summary: the conversation by turn. Each turn is your message (right, tinted) and
+  // under it the work that answered it, as separate stages: plan, progress, report.
   // Once every plan step is resolved, or the report is being written, only the
   // summary agent is left, so the monitor has nothing more to show.
   function monitorVisible() {
@@ -299,13 +449,18 @@
     return !state.entries.some((e) => e && e.variant === "report" && e.status === "pending");
   }
 
+  function userBubble(entry) {
+    return h("div", { class: "turn-user" }, [h("small", { text: "You" }), h("span", { text: entry.text })]);
+  }
+
   function renderMonitor() {
     const showMonitor = monitorVisible();
     const key = JSON.stringify([
-      showMonitor, showMonitor ? state.plan : null,
+      showMonitor, showMonitor ? state.plan : null, !showMonitor && !state.running ? state.plan : null,
+      state.running, !!state.approval, state.files.map((f) => f.name),
       state.entries.map((e) => !e ? 0 : e.kind === "user" ? [e.text] :
         CARD_VARIANTS[e.variant] !== undefined ? [e.variant, e.status, e.html] :
-        [e.title, e.status, e.duration, e.tool_count, e.failed_tools, e.last_tool]),
+        [e.agent, e.title, e.status, e.duration, e.tool_count, e.last_tool, e.verdict]),
     ]);
     if (key === monitorKey) return;
     monitorKey = key;
@@ -314,42 +469,91 @@
     const root = el.monitor;
     root.replaceChildren();
 
-    if (!state.entries.length) {
+    if (!state.entries.some(Boolean)) {
       root.append(emptyState());
       if (showMonitor) root.append(taskMonitor());
       return;
     }
 
-    let rows = [];
-    const flush = () => { if (rows.length) { root.append(activityTable(rows)); rows = []; } };
+    const turns = [];
     for (const entry of state.entries) {
       if (!entry) continue;
-      if (entry.kind === "user") {
-        flush();
-        root.append(h("div", { class: "turn-user" }, [h("small", { text: "You" }), h("span", { text: entry.text })]));
-      } else if (CARD_VARIANTS[entry.variant] !== undefined) {
-        flush();
-        const label = CARD_VARIANTS[entry.variant];
-        if (label) root.append(h("div", { class: "section-title", text: label + (entry.status === "pending" ? " (writing)" : "") }));
-        root.append(h("div", { class: "report-view", html: entry.html }));
-      } else {
-        rows.push(entry);
+      if (entry.kind === "user") turns.push({ user: entry, items: [] });
+      else {
+        if (!turns.length) turns.push({ user: null, items: [] });
+        turns[turns.length - 1].items.push(entry);
       }
     }
-    flush();
-    if (showMonitor) root.append(taskMonitor());
+    const lastPlan = state.entries.reduce((found, e) => (e && e.variant === "plan" ? e.i : found), -1);
+    const awaiting = !!state.approval && !state.running;
+
+    turns.forEach((turn, turnIndex) => {
+      const isLast = turnIndex === turns.length - 1;
+      const previous = turns[turnIndex - 1];
+      const node = h("section", { class: "turn" + (previous && previous.items.some((e) => e.variant === "report") ? " turn-new" : "") });
+      if (turn.user) node.append(userBubble(turn.user));
+      const results = h("div", { class: "turn-results" });
+
+      // Consecutive agent entries make one Progress card; cards end the group.
+      let group = [];
+      const groups = [];
+      const flush = () => { if (group.length) { groups.push(progressRows(group)); group = []; } };
+      const pieces = [];
+      for (const entry of turn.items) {
+        if (entry.variant === "plan" || entry.variant === "report" || entry.variant === "error" || entry.variant === "notice") {
+          flush();
+          pieces.push({ card: entry });
+        } else {
+          if (!group.length) pieces.push({ rows: null });
+          group.push(entry);
+        }
+      }
+      flush();
+
+      let groupIndex = 0;
+      const lastGroup = groups.length - 1;
+      for (const piece of pieces) {
+        if (piece.card) {
+          const entry = piece.card;
+          if (entry.variant === "plan") results.append(planCard(entry, awaiting && entry.i === lastPlan, entry.i < lastPlan, state.entries.some((e) => e && e.i > entry.i && e.agent === "approval_ack")));
+          else if (entry.variant === "report") results.append(reportCard(entry));
+          else results.append(noticeCard(entry));
+        } else {
+          const rows = groups[groupIndex];
+          const withPlan = isLast && groupIndex === lastGroup && !showMonitor && !state.running && state.plan && state.plan.steps && state.plan.steps.length;
+          if (rows && rows.length) results.append(progressCard(rows, "progress:" + rows[0].i, !!withPlan));
+          groupIndex += 1;
+        }
+      }
+      if (isLast && showMonitor) results.append(taskMonitor());
+      if (results.children.length) node.append(results);
+      root.append(node);
+    });
+    if (!turns.length && showMonitor) root.append(taskMonitor());
+
     if (stick) scroller.scrollTop = scroller.scrollHeight;
+    focusReport();
+  }
+
+  // Opening a finished run lands on its answer, not on the top of the log above it.
+  function focusReport() {
+    if (state.tab !== "monitor" || state.running || state.scrolledFor === state.currentId) return;
+    const cards = el.monitor.querySelectorAll("[data-report]");
+    const card = cards[cards.length - 1];
+    if (!card) return;
+    state.scrolledFor = state.currentId;
+    card.scrollIntoView({ block: "start" });
   }
 
   function emptyState() {
     const examples = [
       "Give the harmonised CLP classification and the NIOSH exposure limits for acetone (CAS 67-64-1), with sources.",
-      "For the compounds in my uploaded table, predict ADMET endpoints and flag the ones outside the applicability domain.",
-      "Find structural analogues of this SMILES among ECHA registered substances and say whether read-across is defensible.",
+      "Compare benzene (c1ccccc1), toluene (Cc1ccccc1) and xylene (Cc1ccccc1C) as workplace solvents: predict their ADMET and toxicity profiles (absorption through lungs and skin, metabolism, carcinogenicity, neurotoxicity), add their harmonised CLP classification and exposure limits, and rank them from least to most hazardous.",
+      "Find structural analogues of toluene (SMILES: Cc1ccccc1) among ECHA registered substances and say whether read-across is defensible.",
     ];
     return h("div", { class: "empty" }, [
-      h("h2", { text: "Nothing has run in this task yet" }),
-      h("p", { text: "Write a request below. For a multi-step question the planner drafts a workflow first, and nothing runs until you approve it. Upload your own data on the Files tab before you send." }),
+      h("h2", { text: "Welcome to ChemSafeAgent - an AI Agent for Chemical Safety Assessment" }),
+      h("p", { text: "Write a request in natural language below. For a multi-step question, the planner drafts a workflow first, and nothing runs until you approve it. To use your own data, upload it on the Files tab before you send." }),
       h("p", { class: "muted", text: "Examples to start from:" }),
       h("ul", {}, examples.map((text) => h("li", {}, h("button", { type: "button", text, onclick: () => { el.prompt.value = text; el.prompt.focus(); } })))),
     ]);
@@ -415,10 +619,11 @@
   function updateBlock(node, entry) {
     node.dataset.variant = entry.variant;
     const [title, status, meta] = node.querySelector("summary").children;
-    title.textContent = entry.title;
+    title.textContent = displayName(entry);
     const running = entry.status === "pending";
-    status.textContent = running ? "Running" : "Done";
-    status.dataset.state = running ? "active" : "done";
+    const info = statusInfo(entry);
+    status.textContent = info.label;
+    status.dataset.state = info.state;
     status.hidden = entry.variant === "error" || entry.variant === "notice";
     const parts = [];
     if (entry.tool_count) parts.push(entry.tool_count + (entry.tool_count === 1 ? " call" : " calls"));
@@ -443,6 +648,24 @@
 
   // Files -----------------------------------------------------------------
 
+  // Files the final report names, so the deliverable stands out among everything the agents wrote.
+  function updateReported() {
+    const last = [...state.entries].reverse().find((e) => e && e.variant === "report");
+    const names = state.files.filter((f) => f.role !== "upload").map((f) => f.name);
+    const key = (last ? last.html.length + ":" + (last.status || "") : "") + "|" + names.join("\n");
+    if (key === state.reportedKey) return false;
+    state.reportedKey = key;
+    const found = new Set();
+    if (last) {
+      const template = document.createElement("template");
+      template.innerHTML = last.html;
+      const known = new Set(names);
+      for (const code of template.content.querySelectorAll("code")) if (known.has(code.textContent.trim())) found.add(code.textContent.trim());
+    }
+    state.reported = found;
+    return true;
+  }
+
   function fileTable(files, role) {
     const generated = role === "output";
     return h("table", { class: "table" }, [
@@ -451,7 +674,7 @@
         generated ? null : h("th", {}),
       ])),
       h("tbody", {}, files.map((f) => h("tr", { "data-selectable": "", "aria-selected": String(f.key === state.selectedFile), onclick: () => previewFile(f) }, [
-        h("td", { style: "overflow-wrap:anywhere", text: f.name }),
+        h("td", { style: "overflow-wrap:anywhere" }, [f.name, role === "output" && state.reported.has(f.name) ? chip("done", "In report") : null]),
         h("td", { class: "num", text: formatSize(f.size) }),
         h("td", { class: "num", text: formatWhen(f.modified) }),
         h("td", {}, h("a", { href: fileUrl(f), "aria-label": "Download " + f.name, text: "Download", onclick: (e) => e.stopPropagation() })),
@@ -465,7 +688,9 @@
     const query = el.filter.value.trim().toLowerCase();
     const match = (f) => !query || f.name.toLowerCase().includes(query);
     const uploads = state.files.filter((f) => f.role === "upload");
-    const outputs = state.files.filter((f) => f.role !== "upload");
+    updateReported();
+    const outputs = state.files.filter((f) => f.role !== "upload")
+      .map((f, i) => ({ f, i })).sort((a, b) => (state.reported.has(b.f.name) - state.reported.has(a.f.name)) || (a.i - b.i)).map((x) => x.f);
     el.clear.disabled = !uploads.length;
     el.fileList.replaceChildren();
 
@@ -537,6 +762,7 @@
     state.tab = tab;
     renderTab();
     if (tab === "conversation") el.transcript.parentElement.scrollTop = el.transcript.parentElement.scrollHeight;
+    if (tab === "monitor") focusReport();
   }
 
   function renderTab() {
@@ -564,6 +790,7 @@
       state.pending = new Set();
       state.running = true;
       state.approval = null;
+      state.scrolledFor = null;
       renderThreads();
       renderAll();
       openStream(id);
@@ -575,6 +802,7 @@
     el.approve.disabled = true;
     try {
       await api("/api/threads/" + encodeURIComponent(state.currentId) + "/approve", { method: "POST" });
+      state.scrolledFor = null;
       state.running = true;
       state.approval = null;
       renderAll();

@@ -69,6 +69,17 @@ DEFAULT_APPROVAL_MESSAGE = (
 TOKEN_PUBLISH_SECONDS = 0.12
 
 
+
+def _thread_title(prompt: str, limit: int = 80) -> str:
+    '''A run's title from its first message: one line, cut at a word, never mid-word.'''
+
+    text = " ".join((prompt or "").split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0] or text[:limit]
+    return cut.rstrip(" ,;:.-") + "…"
+
+
 class RunRefused(Exception):
     '''A start that cannot proceed; `status` is the HTTP code to answer with.'''
 
@@ -367,7 +378,7 @@ class RunManager:
         append_user_message(state, prompt)
         await timeline_store.persist(thread_id, state)
         if sum(1 for message in state.messages if message.role == "user") == 1:
-            await update_thread_title(user_id, thread_id, prompt[:60].strip())
+            await update_thread_title(user_id, thread_id, _thread_title(prompt))
 
         state.pending_approval = None
         state.current_app_config = AppRunConfig(

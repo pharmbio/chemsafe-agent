@@ -24,25 +24,55 @@ from app.resources import (
 )
 
 TEMPLATE = Path(__file__).resolve().parent / "static" / "documentation.html"
+LOGO_DIR = TEMPLATE.parent / "img" / "org_logo"
 _EXTERNAL = "target='_blank' rel='noopener noreferrer'"
+
+
+def _logo(path: str, name: str) -> str:
+    '''An <img> for a logo listed in `resources.py`, served from `static/img/org_logo/`.
+
+    Returns an empty string when the file is missing, so a logo can be added later without touching this module.
+    '''
+
+    file = Path(path).name
+    if not (LOGO_DIR / file).is_file():
+        return ""
+    return f"<img class='org-logo' src='/static/img/org_logo/{escape(file, quote=True)}' alt='{escape(name)} logo' loading='lazy'>"
 
 
 def _link(url: str, label: str) -> str:
     return f"<a href='{escape(url, quote=True)}' {_EXTERNAL}>{escape(label)}</a>"
 
 
-def _table(head: List[str], rows: List[List[str]]) -> str:
+def _table(head: List[str], rows: List[List[str]], logo_first: bool = False) -> str:
     header = "".join(f"<th>{escape(cell)}</th>" for cell in head)
-    body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+    body = ""
+    for row in rows:
+        cells = "".join(
+            f"<td class='logo-cell'>{cell}</td>" if logo_first and i == 0 else f"<td>{cell}</td>"
+            for i, cell in enumerate(row)
+        )
+        body += f"<tr>{cells}</tr>"
     return f"<table><thead><tr>{header}</tr></thead><tbody>{body}</tbody></table>"
 
 
 def _databases() -> str:
     rows = [
-        [_link(d["url"], d["name"]), escape(d["provider"]), escape(d["description"])]
+        [_logo(d["logo"], d["name"]), _link(d["url"], d["name"]), escape(d["provider"]), escape(d["description"])]
         for d in DATABASES
     ]
-    return _table(["Database", "Provider", "What it provides"], rows)
+    return _table(["", "Database", "Provider", "What it provides"], rows, logo_first=True)
+
+
+def _collection(collection: Dict[str, str], extra: str = "") -> str:
+    '''A model collection header: its logo, a linked name and a one-line description.'''
+
+    return (
+        "<div class='collection'>"
+        f"{_logo(collection['logo'], collection['name'])}"
+        f"<div><b>{_link(collection['url'], collection['name'])}</b>"
+        f"<p>{escape(collection['description'])}{extra}</p></div></div>"
+    )
 
 
 def _models() -> str:
@@ -53,9 +83,9 @@ def _models() -> str:
     ]
     admet = [[escape(category), escape(", ".join(names))] for category, names in ADMET_AI_MODELS.items()]
     return (
-        f"<p>{_link(MODEL_COLLECTION['url'], MODEL_COLLECTION['name'])}. {escape(MODEL_COLLECTION['description'])}</p>"
+        _collection(MODEL_COLLECTION)
         + _table(["Model", "Endpoint", "Service"], safechem)
-        + f"<p>{_link(ADMET_AI_COLLECTION['url'], ADMET_AI_COLLECTION['name'])}. {escape(ADMET_AI_COLLECTION['description'])}</p>"
+        + _collection(ADMET_AI_COLLECTION)
         + _table(["Category", "Endpoints"], admet)
     )
 
@@ -67,7 +97,10 @@ def _guidelines() -> str:
         if not docs:
             continue
         rows = [[_link(d["url"], d["title"]), escape(d["category"])] for d in docs]
-        parts.append(f"<h4>{escape(org['name'])}</h4>" + _table(["Title", "Category"], rows))
+        parts.append(
+            f"<div class='collection'>{_logo(org['logo'], org['name'])}<h4>{escape(org['name'])}</h4></div>"
+            + _table(["Title", "Category"], rows)
+        )
     return "".join(parts)
 
 
