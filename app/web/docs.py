@@ -12,6 +12,7 @@ from html import escape
 from pathlib import Path
 from typing import Dict, List
 
+from app import config
 from app.resources import (
     ADMET_AI_COLLECTION,
     ADMET_AI_MODELS,
@@ -90,6 +91,22 @@ def _models() -> str:
     )
 
 
+def _agent_models() -> str:
+    '''Which LLM each graph node uses, read from `app/config.py` so it follows the env overrides.'''
+
+    rows = [
+        ("Task classifier", "task_classifier", config.TASK_CLASSIFIER_MODEL),
+        ("Planning agent", "planning_agent", config.PLANNING_MODEL),
+        ("Approval judge", "human_chat (plan approval)", config.APPROVAL_JUDGE_MODEL),
+        ("Execute agent", "execute_agent_free, execute_agent_plan, execute_agent_followup", config.EXECUTE_MODEL),
+        ("Critic agent", "critic_agent", config.CRITIC_MODEL),
+        ("Summary agent", "summary_agent_simple, summary_agent_complex, summary_agent_meta", config.SUMMARY_MODEL),
+        ("Context summary", "context_summary_*", config.CONTEXT_SUMMARY_MODEL),
+    ]
+    body = [[escape(a), f"<span class='mono'>{escape(n)}</span>", f"<span class='mono'>{escape(m)}</span>"] for a, n, m in rows]
+    return _table(["Agent", "Graph node", "LLM"], body)
+
+
 def _guidelines() -> str:
     parts: List[str] = []
     for key, org in GUIDELINE_ORGANIZATIONS.items():
@@ -115,6 +132,7 @@ def documentation_html() -> str:
 
     page = TEMPLATE.read_text(encoding="utf-8")
     for marker, build in (
+        ("<!--AGENT_MODELS-->", _agent_models),
         ("<!--DATABASES-->", _databases),
         ("<!--MODELS-->", _models),
         ("<!--GUIDELINES-->", _guidelines),

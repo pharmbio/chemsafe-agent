@@ -1,8 +1,8 @@
-# ChemSafeAgent - An AI Agent for Chemical Safety
+# CHESS (Chemical Safety System) - An AI Agent for Chemical Safety
 
 ## Overview
 
-Chemical safety assessment requires reasoning over heterogeneous data (molecular structures, regulatory Standard Operating Procedures (SOPs), toxicological endpoints, and scientific literature) while keeping every safety-relevant decision traceable to an authoritative source. ChemSafeAgent is a **multi-agent system** that autonomously plans, executes, and summarizes chemical safety workflows under **human-in-the-loop supervision**. It combines a LangGraph orchestration graph, a restricted Python execution environment, retrieval-augmented access to professional SOPs, and a library of domain skills (cheminformatics, database traversal, weight-of-evidence reasoning) so that any chemical, threshold, or exposure decision is grounded in a verifiable source or explicitly flagged as unverified.
+Chemical safety assessment requires reasoning over heterogeneous data (molecular structures, regulatory Standard Operating Procedures (SOPs), toxicological endpoints, and scientific literature) while keeping every safety-relevant decision traceable to an authoritative source. CHESS is a **multi-agent system** that autonomously plans, executes, and summarizes chemical safety workflows under **human-in-the-loop supervision**. It combines a LangGraph orchestration graph, a restricted Python execution environment, retrieval-augmented access to professional SOPs, and a library of domain skills (cheminformatics, database traversal, weight-of-evidence reasoning) so that any chemical, threshold, or exposure decision is grounded in a verifiable source or explicitly flagged as unverified.
 
 <div align="center">
   <img src="images/agent_illustration.png" width="700">

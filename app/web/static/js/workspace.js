@@ -547,12 +547,12 @@
 
   function emptyState() {
     const examples = [
-      "Give the harmonised CLP classification and the NIOSH exposure limits for acetone (CAS 67-64-1), with sources.",
-      "Compare benzene (c1ccccc1), toluene (Cc1ccccc1) and xylene (Cc1ccccc1C) as workplace solvents: predict their ADMET and toxicity profiles (absorption through lungs and skin, metabolism, carcinogenicity, neurotoxicity), add their harmonised CLP classification and exposure limits, and rank them from least to most hazardous.",
-      "Find structural analogues of toluene (SMILES: Cc1ccccc1) among ECHA registered substances and say whether read-across is defensible.",
+      "Calculate the ADME properties of trifluoroacetic acid (CAS 76-05-1)",
+      "Predict PPAR-gamma agonism activity of Pioglitazone",
+      "Explain why Isoxicam was withdrawn from the market, and identify its associated toxicophore.",
     ];
     return h("div", { class: "empty" }, [
-      h("h2", { text: "Welcome to ChemSafeAgent - an AI Agent for Chemical Safety Assessment" }),
+      h("h2", { text: "Welcome to CHESS (Chemical Safety System) - an AI Agent for Chemical Safety Assessment" }),
       h("p", { text: "Write a request in natural language below. For a multi-step question, the planner drafts a workflow first, and nothing runs until you approve it. To use your own data, upload it on the Files tab before you send." }),
       h("p", { class: "muted", text: "Examples to start from:" }),
       h("ul", {}, examples.map((text) => h("li", {}, h("button", { type: "button", text, onclick: () => { el.prompt.value = text; el.prompt.focus(); } })))),

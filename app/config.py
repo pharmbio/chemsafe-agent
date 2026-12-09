@@ -24,7 +24,8 @@ logger = logging.getLogger("chemsafe")
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 
-APP_TITLE = os.environ.get("APP_TITLE", "ChemSafe Agent")
+APP_TITLE = os.environ.get("APP_TITLE", "CHESS")
+APP_VERSION = os.environ.get("APP_VERSION", "2.0")
 APP_DESCRIPTION = os.environ.get(
     "APP_DESCRIPTION",
     "Planning-first chemical safety workflow assistant with human approval and scoped outputs.",

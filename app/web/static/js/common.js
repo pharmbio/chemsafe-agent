@@ -75,5 +75,16 @@
     });
   }
 
+  // Show the app version next to the brand in the nav bar.
+  api("/api/config").then((c) => {
+    const brand = document.querySelector(".site-nav .brand");
+    if (!brand || !c.version) return;
+    const badge = document.createElement("small");
+    badge.className = "version-badge";
+    badge.textContent = "v" + c.version;
+    badge.title = "CHESS version " + c.version;
+    brand.appendChild(badge);
+  }).catch(() => {});
+
   window.RA = { api, formatSize, formatDuration, formatWhen, h };
 })();

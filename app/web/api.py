@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from app.config import (
     APP_DESCRIPTION,
     APP_TITLE,
+    APP_VERSION,
     DEFAULT_CONVERSATION_TITLE,
     DOCS_URL,
     GITHUB_URL,
@@ -89,6 +90,7 @@ async def _owned(thread_id: str, user: UserRecord = Depends(require_user)) -> st
 async def site_config() -> Dict[str, Any]:
     return {
         "title": APP_TITLE,
+        "version": APP_VERSION,
         "description": APP_DESCRIPTION,
         "github_url": GITHUB_URL,
         "docs_url": DOCS_URL,
