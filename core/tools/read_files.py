@@ -32,7 +32,18 @@ _STRUCTURED_KINDS = {
     ".pdb": "PDB (structure)",
     ".fasta": "FASTA sequences",
     ".parquet": "Parquet (binary, columnar)",
+    ".pkl": "pickled Python object (binary)",
+    ".xlsx": "Excel workbook (binary)",
+    ".xlsm": "Excel workbook (binary)",
+    ".xls": "Excel workbook (binary, legacy)",
+    ".ods": "OpenDocument spreadsheet (binary)",
 }
+
+# Binary tables `read_files` renders as CSV text rather than refusing. They are records like
+# any CSV, so rendering them is what makes an uploaded workbook readable at all: reading one
+# as UTF-8 text can only ever fail.
+_WORKBOOK_SUFFIXES = {".xlsx", ".xlsm", ".xls", ".ods"}
+_TABULAR_SUFFIXES = _WORKBOOK_SUFFIXES | {".parquet"}
 
 
 def _resolve_file_path(file_path: str) -> Path:
@@ -85,6 +96,30 @@ def _is_relative_to(path: Path, root: Path) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _table_as_text(path: Path) -> str:
+    """Render a workbook or Parquet table as CSV text.
+
+    Every sheet of a workbook is kept, each (even a lone one) under a
+    `--- sheet: <name> (R rows x C columns) ---` line, so an `offset`/`limit` read can land
+    in any of them. Cells are read as stored values, never as formulas.
+    """
+    import pandas as pd
+
+    if path.suffix.lower() == ".parquet":
+        sheets = {"": pd.read_parquet(path)}
+    else:
+        sheets = pd.read_excel(path, sheet_name=None)
+
+    blocks = []
+    for name, frame in sheets.items():
+        body = frame.to_csv(index=False).rstrip("\n")
+        if name:  # a workbook sheet; a Parquet table has no name
+            rows, columns = frame.shape
+            body = f"--- sheet: {name} ({rows:,} rows x {columns:,} columns) ---\n{body}"
+        blocks.append(body)
+    return "\n\n".join(blocks) + "\n"
 
 
 def _describe_kind(path: Path) -> str:
@@ -160,6 +195,9 @@ def read_files(file_path: str, offset: int = 0, limit: Optional[int] = None):
     the name or relative path of an uploaded or generated file, or an absolute path
     to one of those.
 
+    Spreadsheets (.xlsx, .xlsm, .xls, .ods) and Parquet tables are binary, but they
+    are records like any CSV, so they are returned as CSV text, one block per sheet.
+
     Args:
         file_path: Path to read.
         offset: First line to return, 1-indexed. Omit to start at the beginning.
@@ -174,12 +212,20 @@ def read_files(file_path: str, offset: int = 0, limit: Optional[int] = None):
         resolved_path = _resolve_file_path(file_path)
         if not resolved_path.is_file():
             return f"Error: {file_path} is not a file."
-        text = resolved_path.read_text(encoding="utf-8")
+        if resolved_path.suffix.lower() in _TABULAR_SUFFIXES:
+            try:
+                text = _table_as_text(resolved_path)
+            except ImportError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - a damaged workbook is a tool result, not a crash
+                return f"Error: {file_path} could not be parsed as a table: {exc}"
+        else:
+            text = resolved_path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return f"Error: File {file_path} does not exist."
-    except (PermissionError, ValueError) as exc:
-        return f"Error: {exc}"
     except UnicodeDecodeError:
+        # Must precede ValueError, which it subclasses, or this hint is never reached and the
+        # agent is told only that byte 0x8b is not valid UTF-8.
         kind = _describe_kind(Path(file_path))
         hint = (
             f" It looks like {kind}; open it with `python_executor` using a "
@@ -188,6 +234,11 @@ def read_files(file_path: str, offset: int = 0, limit: Optional[int] = None):
             else " Read it with `python_executor` if it is a binary format."
         )
         return f"Error: File {file_path} is not a UTF-8 text file.{hint}"
+    except ImportError as exc:
+        # A table format whose reader is not installed here (xlrd for .xls, odfpy for .ods).
+        return f"Error: {file_path} cannot be read here: {exc}"
+    except (PermissionError, ValueError) as exc:
+        return f"Error: {exc}"
     except OSError as exc:
         return f"Error reading {file_path}: {exc}"
 
