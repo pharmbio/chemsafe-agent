@@ -81,6 +81,7 @@
   --radius: 5px;
   --hairline: 0 1px 0 rgba(15, 23, 21, 0.04);
   --nav-h: 72px;
+  --doc-tabs-h: 94px;   /* the documentation tab bar; docs.js measures the real height */
   --sidebar-w: 272px;
   --ease: 120ms ease;
 }

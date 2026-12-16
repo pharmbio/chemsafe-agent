@@ -6,7 +6,7 @@
 <title>Documentation · CHESS</title>
 <meta name="description" content="How CHESS works, what it draws on, and how to get reliable results from it.">
 <link rel="icon" href="/static/img/logo.png" type="image/png">
-<link rel="stylesheet" href="/static/css/app.css?v=6">
+<link rel="stylesheet" href="/static/css/app.css?v=7">
 </head>
 <body>
 <header class="site-nav">
@@ -21,78 +21,78 @@
 </header>
 <section class="hero-band">
   <h1>How CHESS works and how to get reliable results from it.</h1>
-  <p>Start with the quick start. Then read why chemical safety assessment needs a plan, how the agents work, and which skills, data, models and guidelines they use.</p>
+  <p>The documentation is in three parts. <b>Using CHESS</b> is the quick start and the everyday guide. <b>How it works</b> explains the agents, the skills and the guideline search behind a run. <b>Reference</b> lists the data, models, guidelines and terms the answers are built from.</p>
 </section>
 <main class="page">
+  <div class="doc-tabs" role="tablist" aria-label="Documentation parts">
+    <button type="button" role="tab" id="tab-guide" data-tab="guide" aria-controls="panel-guide" aria-selected="true">
+      Using CHESS<span class="tab-note">Quick start, a worked example, troubleshooting</span>
+    </button>
+    <button type="button" role="tab" id="tab-system" data-tab="system" aria-controls="panel-system" aria-selected="false" tabindex="-1">
+      How it works<span class="tab-note">Agents, skills, guideline search</span>
+    </button>
+    <button type="button" role="tab" id="tab-reference" data-tab="reference" aria-controls="panel-reference" aria-selected="false" tabindex="-1">
+      Reference<span class="tab-note">Databases, models, guidelines, glossary</span>
+    </button>
+  </div>
   <div class="doc-layout">
     <nav class="toc" aria-label="On this page">
-      <a href="#about">What it is</a>
-      <a href="#start">Quick start</a>
-      <a href="#example">Example</a>
-      <a href="#expect">What to expect</a>
-      <a href="#report">Reading the report</a>
-      <a href="#trouble">Troubleshooting</a>
-      <a href="#glossary">Glossary</a>
-      <a href="#agents">Agent system</a>
-      <a href="#skills">Skills</a>
-      <a href="#databases">Databases</a>
-      <a href="#models">Predictive models</a>
-      <a href="#guidelines">Guidelines</a>
-      <a href="#search">Guideline search</a>
-      <a href="#links">Links</a>
-      <a href="#versions">Versions</a>
-      <a href="#contact">Contact</a>
+      <p class="toc-title">On this page</p>
+      <div id="toc"></div>
     </nav>
-    <article class="doc">
+    <div class="doc-panels">
 
-      <h2 id="about">What CHESS is</h2>
-      <p>CHESS (Chemical Safety System) is an AI-powered assistant for chemical safety analysis. It retrieves evidence from regulatory and scientific databases, consults official guidance, and applies predictive models when experimental data are unavailable. It delivers structured reports with traceable sources for every reported value.</p>
-      <p>From identifying hazard classifications and applicable occupational exposure limits to assessing spill-response procedures and conducting read-across analyses, CHESS helps turn complex chemical safety data into actionable evidence.</p>
+      <article class="doc" id="panel-guide" role="tabpanel" aria-labelledby="tab-guide" tabindex="-1">
 
-      <h2 id="start">Quick start</h2>
-      <ol class="steps">
-        <li><div><b>Open the workspace and choose New task.</b> Each task is its own conversation with its own files. Your tasks are listed in the left column, and only you can see them.</div></li>
-        <li><div><b>Write your request in natural language.</b> Say what you need, for example a classification, an exposure limit, a hazard profile or a read-across. If the task involves your own data, attach the files first.</div></li>
-        <li><div><b>Read the plan.</b> For a multi-step request, the planning agent replies with a plan before the assessment runs. It may first take a quick look at the files you attached — enough to see what they hold, so the plan fits your data — but no retrieval, modelling or analysis happens until you approve. Read the plan carefully to spot any unexpected step, and to add any step you would like included.</div></li>
-        <li><div><b>Approve the plan, or ask for changes.</b> Click <b>Approve plan</b>, or reply in plain language, for example <em>go ahead</em> or <em>skip the read-across</em>. A reply is read as either approval or a request for changes, and the plan is revised until you approve it.</div></li>
-        <li><div><b>Monitor the task.</b> Three tabs show the run while it works:
-          <ul>
-            <li><b>Summary</b> shows the approved plan as a checklist that updates as each step finishes, and the final report once the run is done.</li>
-            <li><b>Detail trace</b> shows every agent step and tool call behind the result, including the code that was run and what it returned.</li>
-            <li><b>Files</b> lists every file the run made, such as tables and figures, and holds your uploads. You can preview and download them.</li>
-          </ul>
-          The <b>Stop</b> button ends a run at the next safe point and keeps the finished work.</div></li>
-        <li><div><b>Read the report.</b> The Summary tab holds the final report. Each reported value is tied to a source the run actually retrieved, such as a database record, a guideline or a model prediction, so you can check it. Treat a value without a source as unverified. For the full evidence behind a claim, open the Detail trace, and for the underlying data, open the Files tab. You can ask a follow-up question in the same task, and it builds on the earlier results and files.</div></li>
-      </ol>
+        <h2 id="about" data-short="What it is">What CHESS is</h2>
+        <p>CHESS (Chemical Safety System) is an AI-powered assistant for chemical safety analysis. It retrieves evidence from regulatory and scientific databases, consults official guidance, and applies predictive models when experimental data are unavailable. It delivers structured reports with traceable sources for every reported value.</p>
+        <p>From identifying hazard classifications and applicable occupational exposure limits to assessing spill-response procedures and conducting read-across analyses, CHESS helps turn complex chemical safety data into actionable evidence.</p>
 
-      <h2 id="example">An example to start from</h2>
-      <p>A request of this form carries enough detail for the planning agent to produce a plan without asking for clarification:</p>
-      <blockquote>Substance: toluene, CAS 108-88-3. I need the harmonised CLP classification, the occupational exposure limits that apply in the EU, and the handling and storage requirements for a university teaching laboratory. Give the source for every value.</blockquote>
-      <p>The plan returned for it will name the steps and the sources they will be taken from: resolve the identifier, retrieve the harmonised classification, retrieve the exposure limits from the EU and US sources separately because they are set by different bodies, retrieve the handling and storage requirements from the indexed guidance, and assemble the report. You approve the plan, or remove a step you do not need, before any of it runs.</p>
-      <p>To follow up on the data generated during your analysis, type your input directly in the same task. To ask about a different topic, click <b>New task</b>.</p>
+        <h2 id="start" data-short="Quick start">Quick start</h2>
+        <ol class="steps">
+          <li><div><b>Open the workspace and choose New task.</b> Each task is its own conversation with its own files. Your tasks are listed in the left column, and only you can see them.</div></li>
+          <li><div><b>Write your request in natural language.</b> Say what you need, for example a classification, an exposure limit, a hazard profile or a read-across. If the task involves your own data, attach the files first.</div></li>
+          <li><div><b>Read the plan.</b> For a multi-step request, the planning agent replies with a plan before the assessment runs. It may first take a quick look at the files you attached — enough to see what they hold, so the plan fits your data — but no retrieval, modelling or analysis happens until you approve. Read the plan carefully to spot any unexpected step, and to add any step you would like included.</div></li>
+          <li><div><b>Approve the plan, or ask for changes.</b> Click <b>Approve plan</b>, or reply in plain language, for example <em>go ahead</em> or <em>skip the read-across</em>. A reply is read as either approval or a request for changes, and the plan is revised until you approve it.</div></li>
+          <li><div><b>Monitor the task.</b> Three tabs show the run while it works:
+            <ul>
+              <li><b>Summary</b> shows the approved plan as a checklist that updates as each step finishes, and the final report once the run is done.</li>
+              <li><b>Detail trace</b> shows every agent step and tool call behind the result, including the code that was run and what it returned.</li>
+              <li><b>Files</b> lists every file the run made, such as tables and figures, and holds your uploads. You can preview and download them.</li>
+            </ul>
+            The <b>Stop</b> button ends a run at the next safe point and keeps the finished work.</div></li>
+          <li><div><b>Read the report.</b> The Summary tab holds the final report. Each reported value is tied to a source the run actually retrieved, such as a database record, a guideline or a model prediction, so you can check it. Treat a value without a source as unverified. For the full evidence behind a claim, open the Detail trace, and for the underlying data, open the Files tab. You can ask a follow-up question in the same task, and it builds on the earlier results and files.</div></li>
+        </ol>
 
-      <h2 id="expect">What to expect from a run</h2>
-      <p>The number of steps and the time a run takes depend on the complexity of your request. A run continues on the server if you close your browser, and you can come back to it from the task list. Output files appear on the Files tab. Attachments can be up to 50 MB each.</p>
+        <h2 id="example" data-short="Example">An example to start from</h2>
+        <p>A request of this form carries enough detail for the planning agent to produce a plan without asking for clarification:</p>
+        <blockquote>Substance: toluene, CAS 108-88-3. I need the harmonised CLP classification, the occupational exposure limits that apply in the EU, and the handling and storage requirements for a university teaching laboratory. Give the source for every value.</blockquote>
+        <p>The plan returned for it will name the steps and the sources they will be taken from: resolve the identifier, retrieve the harmonised classification, retrieve the exposure limits from the EU and US sources separately because they are set by different bodies, retrieve the handling and storage requirements from the indexed guidance, and assemble the report. You approve the plan, or remove a step you do not need, before any of it runs.</p>
+        <p>To follow up on the data generated during your analysis, type your input directly in the same task. To ask about a different topic, click <b>New task</b>.</p>
 
-      <h2 id="report">How to read the report</h2>
-      <p>Open the Detail trace tab whenever you want to examine, step by step, what was executed. The Files tab contains every file generated during the run, including tables and figures.</p>
-      <p>In addition to the agent's answer, read the <b>Open Issues</b> section of the report. It lists notes that you should take into account to interpret the results correctly.</p>
+        <h2 id="run" data-short="During and after a run">During and after a run</h2>
 
-      <h2 id="trouble">When something goes wrong</h2>
-      <table>
-        <thead><tr><th>What you see</th><th>Likely cause</th><th>What to do</th></tr></thead>
-        <tbody><tr><td>No plan is offered; the agent answers immediately</td><td>The request was classified as simple or follow-up.</td><td>State explicitly that you want a multi-step assessment, or add the endpoints you need.</td></tr><tr><td>The report describes a substance you did not mean</td><td>The identifier was ambiguous or mistyped.</td><td>Check the identifier resolved in the first step of the Detail trace, and restate it as a CAS number or SMILES.</td></tr><tr><td>A value appears with no source</td><td>The run could not retrieve one.</td><td>Ask for the source. Until it is given, the value is unverified and must not be carried forward.</td></tr><tr><td>No data are found for an endpoint</td><td>No measured value exists in the indexed sources.</td><td>Ask for a read-across or a model prediction, and read the applicability-domain statement that comes with it.</td></tr><tr><td>A prediction is flagged outside the applicability domain</td><td>The substance is unlike the model&#x27;s training set.</td><td>Do not report the value. Seek measured data or a closer analogue.</td></tr><tr><td>The run stopped part way</td><td>Stop was used, or a step failed.</td><td>The finished work is kept. Open the Files tab and the Detail trace, then restart from the step that failed.</td></tr><tr><td>A limit differs from the one you expected</td><td>A different jurisdiction, issuing body or edition.</td><td>Compare the issuing body and the date beside the value before concluding that either is wrong.</td></tr></tbody>
-      </table>
+        <h3 id="expect" data-short="What to expect">What to expect from a run</h3>
+        <p>The number of steps and the time a run takes depend on the complexity of your request. A run continues on the server if you close your browser, and you can come back to it from the task list. Output files appear on the Files tab. Attachments can be up to 50 MB each.</p>
 
-      <h2 id="glossary">Glossary</h2>
-      <table>
-        <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
-        <tbody><tr><td>Applicability domain</td><td>The range of chemical structures and properties over which a model&#x27;s predictions have been shown to hold. A prediction outside it carries no evidential weight.</td></tr><tr><td>CAS number</td><td>A registry number that identifies a substance uniquely.</td></tr><tr><td>CLP</td><td>The EU Regulation on Classification, Labelling and Packaging of substances and mixtures.</td></tr><tr><td>CLH</td><td>Harmonised classification and labelling: the EU process by which a classification becomes binding across member states.</td></tr><tr><td>Conformal prediction</td><td>A method that returns, with each prediction, a region that contains the true value at a stated confidence level.</td></tr><tr><td>DNEL</td><td>Derived No-Effect Level: the level of exposure above which humans should not be exposed, derived under REACH.</td></tr><tr><td>GHS</td><td>The UN Globally Harmonized System of Classification and Labelling of Chemicals.</td></tr><tr><td>IDLH</td><td>Immediately Dangerous to Life or Health: an airborne concentration that threatens life, would cause irreversible health effects, or would impair a worker&#x27;s ability to escape.</td></tr><tr><td>PBT / vPvB</td><td>Persistent, bioaccumulative and toxic / very persistent and very bioaccumulative.</td></tr><tr><td>PNEC</td><td>Predicted No-Effect Concentration: the environmental concentration below which adverse effects are not expected.</td></tr><tr><td>QMRF</td><td>QSAR Model Reporting Format: the OECD form that documents a model.</td></tr><tr><td>QPRF</td><td>QSAR Prediction Reporting Format: the OECD form that documents one prediction for one substance.</td></tr><tr><td>(Q)SAR</td><td>(Quantitative) structure-activity relationship: a model that predicts a property from chemical structure.</td></tr><tr><td>Read-across</td><td>The use of data from one or more analogous substances to fill a data gap for the substance of interest.</td></tr><tr><td>REACH</td><td>The EU Regulation on Registration, Evaluation, Authorisation and Restriction of Chemicals.</td></tr><tr><td>REL</td><td>Recommended Exposure Limit, issued by NIOSH.</td></tr><tr><td>SMILES</td><td>A line notation that encodes a chemical structure as a text string.</td></tr><tr><td>SOP</td><td>Standard operating procedure.</td></tr><tr><td>Weight of evidence</td><td>An assessment that weighs several sources together where no single source is conclusive.</td></tr></tbody>
-      </table>
+        <h3 id="report" data-short="Reading the report">How to read the report</h3>
+        <p>Open the Detail trace tab whenever you want to examine, step by step, what was executed. The Files tab contains every file generated during the run, including tables and figures.</p>
+        <p>In addition to the agent's answer, read the <b>Open Issues</b> section of the report. It lists notes that you should take into account to interpret the results correctly.</p>
 
-      <h2 id="agents">Agent system</h2>
-      <p>Every request first passes a task classifier, which picks one of four routes. Only a complex request goes through planning and your approval.</p>
-      <pre class="mermaid">
+        <h2 id="trouble" data-short="Troubleshooting">When something goes wrong</h2>
+        <table>
+          <thead><tr><th>What you see</th><th>Likely cause</th><th>What to do</th></tr></thead>
+          <tbody><tr><td>No plan is offered; the agent answers immediately</td><td>The request was classified as simple or follow-up.</td><td>State explicitly that you want a multi-step assessment, or add the endpoints you need.</td></tr><tr><td>The report describes a substance you did not mean</td><td>The identifier was ambiguous or mistyped.</td><td>Check the identifier resolved in the first step of the Detail trace, and restate it as a CAS number or SMILES.</td></tr><tr><td>A value appears with no source</td><td>The run could not retrieve one.</td><td>Ask for the source. Until it is given, the value is unverified and must not be carried forward.</td></tr><tr><td>No data are found for an endpoint</td><td>No measured value exists in the indexed sources.</td><td>Ask for a read-across or a model prediction, and read the applicability-domain statement that comes with it.</td></tr><tr><td>A prediction is flagged outside the applicability domain</td><td>The substance is unlike the model&#x27;s training set.</td><td>Do not report the value. Seek measured data or a closer analogue.</td></tr><tr><td>The run stopped part way</td><td>Stop was used, or a step failed.</td><td>The finished work is kept. Open the Files tab and the Detail trace, then restart from the step that failed.</td></tr><tr><td>A limit differs from the one you expected</td><td>A different jurisdiction, issuing body or edition.</td><td>Compare the issuing body and the date beside the value before concluding that either is wrong.</td></tr></tbody>
+        </table>
+        <p class="next-part">Next: <a href="#agents">how the agents produce that answer</a>, or look a term up in the <a href="#glossary">glossary</a>.</p>
+
+      </article>
+
+      <article class="doc" id="panel-system" role="tabpanel" aria-labelledby="tab-system" tabindex="-1" hidden>
+
+        <h2 id="agents" data-short="Agent system">Agent system</h2>
+        <p>Every request first passes a task classifier, which picks one of four routes. Only a complex request goes through planning and your approval.</p>
+        <pre class="mermaid">
 flowchart TB
     U["Your request"] --> C{"Task classifier"}
     C -->|Complex| P["Planning agent<br/>writes a plan"]
@@ -107,129 +107,170 @@ flowchart TB
     K --> S["Summary agent<br/>writes the report"]
     E --> S
     S --> R["Report with sources"]
-      </pre>
-      <table>
-        <thead><tr><th>Route</th><th>When it is used</th><th>What happens</th></tr></thead>
-        <tbody>
-          <tr><td>Complex</td><td>A multi-step assessment, such as hazard profile, exposure limits and read-across.</td><td>The planning agent writes a plan, you approve it, then the execute agent follows it step by step.</td></tr>
-          <tr><td>Simple</td><td>A single lookup or calculation.</td><td>The execute agent answers directly, without a plan.</td></tr>
-          <tr><td>Follow-up</td><td>A question that builds on an earlier result in the same conversation.</td><td>The execute agent continues from the conversation and its files.</td></tr>
-          <tr><td>Meta question</td><td>A question about the conversation itself, such as what was done or which file holds what.</td><td>The summary agent answers from the conversation record.</td></tr>
-        </tbody>
-      </table>
-      <table>
-        <thead><tr><th>Agent</th><th>What it does</th></tr></thead>
-        <tbody>
-          <tr><td>Task classifier</td><td>Routes the request. Its output is not shown in the trace.</td></tr>
-          <tr><td>Planning agent</td><td>Breaks a complex request into numbered steps, using the SOPs and skills relevant to it, and revises the plan until you approve.</td></tr>
-          <tr><td>Execute agent</td><td>Does the work. It writes and runs Python in a restricted interpreter that can reach only this conversation's files, loads skills when a step needs them, and records progress in the plan file.</td></tr>
-          <tr><td>Critic agent</td><td>On longer or error-prone runs, reviews the execute agent's evidence and sends back findings to fix before the report is written.</td></tr>
-          <tr><td>Summary agent</td><td>Writes the report and ties each claim to a source the run actually retrieved. It can read files and run Python to check a number before citing it.</td></tr>
-        </tbody>
-      </table>
-      <h3>LLM in the system</h3>
-      <p>All agents run on OpenAI models.</p>
-      <!--AGENT_MODELS-->
-      <p>If you want to change the model, we suggest self-hosting CHESS (<a href="https://github.com/pharmbio/chemsafe-agent" target="_blank" rel="noopener noreferrer">GitHub</a>). We are also working on letting you plug in any model you want, using your own API keys.</p>
-      <p>Approval is a real pause in the workflow. A separate judge model reads your reply and decides whether it approves the plan or asks for changes. Progress is kept in a plan file that the Summary tab also reads, so the checklist cannot disagree with what the agent recorded. The execute agent gets its domain knowledge from the skills below.</p>
+        </pre>
 
-      <h2 id="skills">Available skills</h2>
-      <p>Domain knowledge lives in skills: markdown playbooks, with scripts and references, that the execute agent loads only when a step needs them.</p>
-      <table>
-        <thead><tr><th>Skill</th><th>Use</th></tr></thead>
-        <tbody>
-          <tr><td class="mono">database_traversal</td><td>Retrieves records from PubChem, the NIOSH Pocket Guide, OPCW and ECHA CHEM (REACH dossiers, CLP and harmonised classification, DNELs and PNECs).</td></tr>
-          <tr><td class="mono">sop_search</td><td>Retrieves the SOPs and guidelines that govern handling, storage, disposal, PPE, spills and emergency response, and the limits they set.</td></tr>
-          <tr><td class="mono">literature_search</td><td>Finds PubMed and PMC passages that support or contradict a specific claim.</td></tr>
-          <tr><td class="mono">cheminformatics</td><td>Parses and standardizes structures and computes descriptors with RDKit.</td></tr>
-          <tr><td class="mono">similarity_search</td><td>Finds structural analogues among ECHA registered substances by Tanimoto similarity, for read-across and grouping.</td></tr>
-          <tr><td class="mono">qsar_modelling</td><td>Runs conformal QSAR models for thyroid-hormone-system and nuclear-receptor activity.</td></tr>
-          <tr><td class="mono">admet_prediction</td><td>Predicts ADMET and physicochemical endpoints with ADMET-AI in one call.</td></tr>
-          <tr><td class="mono">woe_reasoning</td><td>Weighs the evidence gathered so far, scores each source and surfaces contradictions between them.</td></tr>
-          <tr><td class="mono">qprf_generating</td><td>Drafts an OECD QPRF for one substance from a QMRF and a software prediction report.</td></tr>
-          <tr><td class="mono">data_inspection</td><td>Checks the schema, types, gaps and ranges of an uploaded file before anything depends on it.</td></tr>
-          <tr><td class="mono">data_visualization</td><td>Produces figures with a quality review step.</td></tr>
-        </tbody>
-      </table>
+        <h3 id="routes" data-short="The four routes">The four routes</h3>
+        <table>
+          <thead><tr><th>Route</th><th>When it is used</th><th>What happens</th></tr></thead>
+          <tbody>
+            <tr><td>Complex</td><td>A multi-step assessment, such as hazard profile, exposure limits and read-across.</td><td>The planning agent writes a plan, you approve it, then the execute agent follows it step by step.</td></tr>
+            <tr><td>Simple</td><td>A single lookup or calculation.</td><td>The execute agent answers directly, without a plan.</td></tr>
+            <tr><td>Follow-up</td><td>A question that builds on an earlier result in the same conversation.</td><td>The execute agent continues from the conversation and its files.</td></tr>
+            <tr><td>Meta question</td><td>A question about the conversation itself, such as what was done or which file holds what.</td><td>The summary agent answers from the conversation record.</td></tr>
+          </tbody>
+        </table>
 
-      <h2 id="databases">Databases</h2>
-      <p>The agents query these sources through the <span class="mono">database_traversal</span> skill and are told to cite the source of every value they report.</p>
-<!--DATABASES-->
+        <h3 id="roles" data-short="What each agent does">What each agent does</h3>
+        <table>
+          <thead><tr><th>Agent</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td>Task classifier</td><td>Routes the request. Its output is not shown in the trace.</td></tr>
+            <tr><td>Planning agent</td><td>Breaks a complex request into numbered steps, using the SOPs and skills relevant to it, and revises the plan until you approve.</td></tr>
+            <tr><td>Execute agent</td><td>Does the work. It writes and runs Python in a restricted interpreter that can reach only this conversation's files, loads skills when a step needs them, and records progress in the plan file.</td></tr>
+            <tr><td>Critic agent</td><td>On longer or error-prone runs, reviews the execute agent's evidence and sends back findings to fix before the report is written.</td></tr>
+            <tr><td>Summary agent</td><td>Writes the report and ties each claim to a source the run actually retrieved. It can read files and run Python to check a number before citing it.</td></tr>
+          </tbody>
+        </table>
+        <p>Approval is a real pause in the workflow. A separate judge model reads your reply and decides whether it approves the plan or asks for changes. Progress is kept in a plan file that the Summary tab also reads, so the checklist cannot disagree with what the agent recorded. The execute agent gets its domain knowledge from the skills below.</p>
 
-      <h2 id="models">Predictive models</h2>
-      <p>Predictions fill gaps where no measurement exists. A report states whether the substance falls inside a model's applicability domain, and a prediction is never presented as a measurement.</p>
-<!--MODELS-->
+        <h3 id="llms" data-short="LLM in the system">LLM in the system</h3>
+        <p>All agents run on OpenAI models.</p>
+        <!--AGENT_MODELS-->
+        <p>If you want to change the model, we suggest self-hosting CHESS (<a href="https://github.com/pharmbio/chemsafe-agent" target="_blank" rel="noopener noreferrer">GitHub</a>). We are also working on letting you plug in any model you want, using your own API keys.</p>
 
-      <h2 id="guidelines">Guidelines</h2>
-      <p>These guideline documents are indexed for retrieval, so plans and reports can quote them. Where a guideline conflicts with an outside source, the guideline governs.</p>
-<!--GUIDELINES-->
+        <h2 id="skills" data-short="Skills">Available skills</h2>
+        <p>Domain knowledge lives in skills: markdown playbooks, with scripts and references, that the execute agent loads only when a step needs them.</p>
+        <table>
+          <thead><tr><th>Skill</th><th>Use</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">database_traversal</td><td>Retrieves records from PubChem, the NIOSH Pocket Guide, OPCW and ECHA CHEM (REACH dossiers, CLP and harmonised classification, DNELs and PNECs).</td></tr>
+            <tr><td class="mono">sop_search</td><td>Retrieves the SOPs and guidelines that govern handling, storage, disposal, PPE, spills and emergency response, and the limits they set.</td></tr>
+            <tr><td class="mono">literature_search</td><td>Finds PubMed and PMC passages that support or contradict a specific claim.</td></tr>
+            <tr><td class="mono">cheminformatics</td><td>Parses and standardizes structures and computes descriptors with RDKit.</td></tr>
+            <tr><td class="mono">similarity_search</td><td>Finds structural analogues among ECHA registered substances by Tanimoto similarity, for read-across and grouping.</td></tr>
+            <tr><td class="mono">qsar_modelling</td><td>Runs conformal QSAR models for thyroid-hormone-system and nuclear-receptor activity.</td></tr>
+            <tr><td class="mono">admet_prediction</td><td>Predicts ADMET and physicochemical endpoints with ADMET-AI in one call.</td></tr>
+            <tr><td class="mono">woe_reasoning</td><td>Weighs the evidence gathered so far, scores each source and surfaces contradictions between them.</td></tr>
+            <tr><td class="mono">qprf_generating</td><td>Drafts an OECD QPRF for one substance from a QMRF and a software prediction report.</td></tr>
+            <tr><td class="mono">data_inspection</td><td>Checks the schema, types, gaps and ranges of an uploaded file before anything depends on it.</td></tr>
+            <tr><td class="mono">data_visualization</td><td>Produces figures with a quality review step.</td></tr>
+          </tbody>
+        </table>
 
-      <h2 id="search">The search engine for guidelines</h2>
-      <p>The <span class="mono">sop_search</span> skill searches the guidelines above. It runs two searches at once, one for exact words and one for meaning, and merges the results. Exact-word search finds a CAS number or a term like <em>IDLH</em>. Meaning search finds the right passage when the wording differs. Using both is more reliable than either alone.</p>
+        <h2 id="search" data-short="Guideline search">The search engine for guidelines</h2>
+        <p>The <span class="mono">sop_search</span> skill searches the <a href="#guidelines">guidelines</a>. It runs two searches at once, one for exact words and one for meaning, and merges the results. Exact-word search finds a CAS number or a term like <em>IDLH</em>. Meaning search finds the right passage when the wording differs. Using both is more reliable than either alone.</p>
 
-      <h3>1. Preparing the index (done once)</h3>
-      <pre class="mermaid">
+        <h3 id="search-index" data-short="1. Preparing the index">1. Preparing the index (done once)</h3>
+        <pre class="mermaid">
 flowchart LR
     A["Guideline PDFs"] --> B["Split into<br/>passages"]
     B --> C["Cut each passage into<br/>small chunks"]
     C --> D["Turn chunks into<br/>embeddings"]
     D --> E[("Vector store<br/>Chroma")]
     B --> F[("Word index<br/>BM25")]
-      </pre>
+        </pre>
 
-      <h3>2. Answering a query</h3>
-      <pre class="mermaid">
+        <h3 id="search-query" data-short="2. Answering a query">2. Answering a query</h3>
+        <pre class="mermaid">
 flowchart LR
     Q["Agent query"] --> K["Keyword search<br/>BM25"]
     Q --> M["Meaning search<br/>embeddings"]
     K --> F["Merge and rank<br/>40% keyword, 60% meaning"]
     M --> F
     F --> R["Top 5 passages<br/>with source file"]
-      </pre>
+        </pre>
 
-      <table>
-        <thead><tr><th>Step</th><th>What happens</th></tr></thead>
-        <tbody>
-          <tr><td>Passages and chunks</td><td>Each guideline is split into passages. Each passage is cut again into small chunks of about 400 characters with a 50-character overlap, so a chunk holds one idea.</td></tr>
-          <tr><td>Embeddings</td><td>Chunks are embedded with <span class="mono">text-embedding-3-large</span> and stored in Chroma. A match on a small chunk returns its whole parent passage, so the agent reads the passage with its context.</td></tr>
-          <tr><td>Keyword search</td><td>BM25 scores the passages by the words they share with the query. It is tuned for short exact terms.</td></tr>
-          <tr><td>Merge</td><td>Up to 50 candidates from each search are scaled to the same range and added with weights of 0.4 for keyword and 0.6 for meaning (the CombSum method).</td></tr>
-          <tr><td>Result</td><td>The top 5 passages are returned with the name of the source file, so each value can be cited.</td></tr>
-        </tbody>
-      </table>
-      <p>The skill asks the agent to send several narrow queries per task, covering the action, the substance, a threshold and an emergency case, because narrow queries rank better than one broad query.</p>
+        <table>
+          <thead><tr><th>Step</th><th>What happens</th></tr></thead>
+          <tbody>
+            <tr><td>Passages and chunks</td><td>Each guideline is split into passages. Each passage is cut again into small chunks of about 400 characters with a 50-character overlap, so a chunk holds one idea.</td></tr>
+            <tr><td>Embeddings</td><td>Chunks are embedded with <span class="mono">text-embedding-3-large</span> and stored in Chroma. A match on a small chunk returns its whole parent passage, so the agent reads the passage with its context.</td></tr>
+            <tr><td>Keyword search</td><td>BM25 scores the passages by the words they share with the query. It is tuned for short exact terms.</td></tr>
+            <tr><td>Merge</td><td>Up to 50 candidates from each search are scaled to the same range and added with weights of 0.4 for keyword and 0.6 for meaning (the CombSum method).</td></tr>
+            <tr><td>Result</td><td>The top 5 passages are returned with the name of the source file, so each value can be cited.</td></tr>
+          </tbody>
+        </table>
+        <p>The skill asks the agent to send several narrow queries per task, covering the action, the substance, a threshold and an emergency case, because narrow queries rank better than one broad query.</p>
+        <p class="next-part">Next: the <a href="#databases">databases</a>, <a href="#models">models</a> and <a href="#guidelines">guidelines</a> these agents draw on.</p>
 
-      <h2 id="links">Links</h2>
-      <ul>
-        <li><a href="https://github.com/pharmbio/chemsafe-agent" target="_blank" rel="noopener noreferrer">CHESS on GitHub</a>: source code and setup instructions.</li>
-        <li><a href="https://mistrasafechem.se/" target="_blank" rel="noopener noreferrer">Mistra SafeChem</a>: the research programme behind the QSAR model collection.</li>
-        <li><a href="https://github.com/pharmbio/ths-models" target="_blank" rel="noopener noreferrer">MISTRA SafeChem toolbox</a>: the QSAR model collection on GitHub.</li>
-        <li><a href="https://serve.scilifelab.se/" target="_blank" rel="noopener noreferrer">SciLifeLab Serve</a>: the platform that hosts the predictive model services.</li>
-        <li><a href="https://github.com/swansonk14/admet_ai" target="_blank" rel="noopener noreferrer">ADMET-AI</a>: the ADMET prediction models.</li>
-      </ul>
+      </article>
 
-      <h2 id="versions">Versions</h2>
-      <table>
-        <thead><tr><th>Version</th><th>What it brought</th></tr></thead>
-        <tbody>
-          <tr><td>v1.0</td><td>The core CHESS engine, with a prototype Gradio interface.</td></tr>
-          <tr><td>v2.0</td><td>The core CHESS engine, with a production web interface.</td></tr>
-          <tr><td>v2.1</td><td>The planning agent may read and examine input files before it writes the plan.</td></tr>
-        </tbody>
-      </table>
+      <article class="doc" id="panel-reference" role="tabpanel" aria-labelledby="tab-reference" tabindex="-1" hidden>
+        <span id="resources"></span>
 
-      <h2 id="contact">Contact</h2>
-      <p>Questions, bug reports or access requests:</p>
-      <p><b>Dinh Long Huynh</b>, PhD student<br>Uppsala University and Science for Life Laboratory, Uppsala<br>Email: <a href="mailto:dinh-long.huynh@uu.se">dinh-long.huynh@uu.se</a><br>GitHub: <a href="https://github.com/DinhLongHuynh" target="_blank" rel="noopener noreferrer">DinhLongHuynh</a><br>ORCID: <a href="https://orcid.org/0009-0009-4954-8935" target="_blank" rel="noopener noreferrer">0009-0009-4954-8935</a></p>
-      <p><b>Edgar López López</b>, Postdoctoral researcher<br>Department of Pharmaceutical Biosciences, Uppsala University<br>Email: <a href="mailto:edgar.lopez@uu.se">edgar.lopez@uu.se</a><br>GitHub: <a href="https://github.com/EdgL2" target="_blank" rel="noopener noreferrer">EdgL2</a><br>ORCID: <a href="https://orcid.org/0000-0002-7422-6059" target="_blank" rel="noopener noreferrer">0000-0002-7422-6059</a></p>
-    </article>
+        <h2 id="databases" data-short="Databases">Databases</h2>
+        <p>The agents query these sources through the <span class="mono">database_traversal</span> skill and are told to cite the source of every value they report.</p>
+<!--DATABASES-->
+
+        <h2 id="models" data-short="Predictive models">Predictive models</h2>
+        <p>Predictions fill gaps where no measurement exists. A report states whether the substance falls inside a model's applicability domain, and a prediction is never presented as a measurement.</p>
+<!--MODELS-->
+
+        <h2 id="guidelines" data-short="Guidelines">Guidelines</h2>
+        <p>These guideline documents are indexed for retrieval, so plans and reports can quote them. Where a guideline conflicts with an outside source, the guideline governs. They are searched by the <a href="#search">guideline search engine</a>.</p>
+<!--GUIDELINES-->
+
+        <h2 id="glossary" data-short="Glossary">Glossary</h2>
+        <dl class="glossary">
+          <div><dt>Applicability domain</dt><dd>The range of chemical structures and properties over which a model&#x27;s predictions have been shown to hold. A prediction outside it carries no evidential weight.</dd></div>
+          <div><dt>CAS number</dt><dd>A registry number that identifies a substance uniquely.</dd></div>
+          <div><dt>CLP</dt><dd>The EU Regulation on Classification, Labelling and Packaging of substances and mixtures.</dd></div>
+          <div><dt>CLH</dt><dd>Harmonised classification and labelling: the EU process by which a classification becomes binding across member states.</dd></div>
+          <div><dt>Conformal prediction</dt><dd>A method that returns, with each prediction, a region that contains the true value at a stated confidence level.</dd></div>
+          <div><dt>DNEL</dt><dd>Derived No-Effect Level: the level of exposure above which humans should not be exposed, derived under REACH.</dd></div>
+          <div><dt>GHS</dt><dd>The UN Globally Harmonized System of Classification and Labelling of Chemicals.</dd></div>
+          <div><dt>IDLH</dt><dd>Immediately Dangerous to Life or Health: an airborne concentration that threatens life, would cause irreversible health effects, or would impair a worker&#x27;s ability to escape.</dd></div>
+          <div><dt>PBT / vPvB</dt><dd>Persistent, bioaccumulative and toxic / very persistent and very bioaccumulative.</dd></div>
+          <div><dt>PNEC</dt><dd>Predicted No-Effect Concentration: the environmental concentration below which adverse effects are not expected.</dd></div>
+          <div><dt>QMRF</dt><dd>QSAR Model Reporting Format: the OECD form that documents a model.</dd></div>
+          <div><dt>QPRF</dt><dd>QSAR Prediction Reporting Format: the OECD form that documents one prediction for one substance.</dd></div>
+          <div><dt>(Q)SAR</dt><dd>(Quantitative) structure-activity relationship: a model that predicts a property from chemical structure.</dd></div>
+          <div><dt>Read-across</dt><dd>The use of data from one or more analogous substances to fill a data gap for the substance of interest.</dd></div>
+          <div><dt>REACH</dt><dd>The EU Regulation on Registration, Evaluation, Authorisation and Restriction of Chemicals.</dd></div>
+          <div><dt>REL</dt><dd>Recommended Exposure Limit, issued by NIOSH.</dd></div>
+          <div><dt>SMILES</dt><dd>A line notation that encodes a chemical structure as a text string.</dd></div>
+          <div><dt>SOP</dt><dd>Standard operating procedure.</dd></div>
+          <div><dt>Weight of evidence</dt><dd>An assessment that weighs several sources together where no single source is conclusive.</dd></div>
+        </dl>
+
+        <h2 id="project" data-short="Project and contact">Project and contact</h2>
+
+        <h3 id="links" data-short="Links">Links</h3>
+        <ul>
+          <li><a href="https://github.com/pharmbio/chemsafe-agent" target="_blank" rel="noopener noreferrer">CHESS on GitHub</a>: source code and setup instructions.</li>
+          <li><a href="https://mistrasafechem.se/" target="_blank" rel="noopener noreferrer">Mistra SafeChem</a>: the research programme behind the QSAR model collection.</li>
+          <li><a href="https://github.com/pharmbio/ths-models" target="_blank" rel="noopener noreferrer">MISTRA SafeChem toolbox</a>: the QSAR model collection on GitHub.</li>
+          <li><a href="https://serve.scilifelab.se/" target="_blank" rel="noopener noreferrer">SciLifeLab Serve</a>: the platform that hosts the predictive model services.</li>
+          <li><a href="https://github.com/swansonk14/admet_ai" target="_blank" rel="noopener noreferrer">ADMET-AI</a>: the ADMET prediction models.</li>
+        </ul>
+
+        <h3 id="versions" data-short="Versions">Versions</h3>
+        <table>
+          <thead><tr><th>Version</th><th>What it brought</th></tr></thead>
+          <tbody>
+            <tr><td>v1.0</td><td>The core CHESS engine, with a prototype Gradio interface.</td></tr>
+            <tr><td>v2.0</td><td>The core CHESS engine, with a production web interface.</td></tr>
+            <tr><td>v2.1</td><td>The planning agent may read and examine input files before it writes the plan.</td></tr>
+          </tbody>
+        </table>
+
+        <h3 id="contact" data-short="Contact">Contact</h3>
+        <p>Questions, bug reports or access requests:</p>
+        <div class="contact-cards">
+          <p><b>Dinh Long Huynh</b>, PhD student<br>Uppsala University and Science for Life Laboratory, Uppsala<br>Email: <a href="mailto:dinh-long.huynh@uu.se">dinh-long.huynh@uu.se</a><br>GitHub: <a href="https://github.com/DinhLongHuynh" target="_blank" rel="noopener noreferrer">DinhLongHuynh</a><br>ORCID: <a href="https://orcid.org/0009-0009-4954-8935" target="_blank" rel="noopener noreferrer">0009-0009-4954-8935</a></p>
+          <p><b>Edgar López López</b>, Postdoctoral researcher<br>Department of Pharmaceutical Biosciences, Uppsala University<br>Email: <a href="mailto:edgar.lopez@uu.se">edgar.lopez@uu.se</a><br>GitHub: <a href="https://github.com/EdgL2" target="_blank" rel="noopener noreferrer">EdgL2</a><br>ORCID: <a href="https://orcid.org/0000-0002-7422-6059" target="_blank" rel="noopener noreferrer">0000-0002-7422-6059</a></p>
+        </div>
+
+      </article>
+
+    </div>
   </div>
 </main>
-<script src="/static/js/common.js?v=6"></script>
+<script src="/static/js/common.js?v=7"></script>
 <script src="/static/js/vendor/mermaid.min.js"></script>
 <script>
   mermaid.initialize({
-    startOnLoad: true,
+    startOnLoad: false,
     securityLevel: "strict",
     theme: "base",
     themeVariables: {
@@ -245,5 +286,6 @@ flowchart LR
     flowchart: { curve: "basis", htmlLabels: true, nodeSpacing: 40, rankSpacing: 50, padding: 14, useMaxWidth: true }
   });
 </script>
+<script src="/static/js/docs.js?v=7"></script>
 </body>
 </html>

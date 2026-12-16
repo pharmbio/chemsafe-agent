@@ -1,7 +1,8 @@
 @import url("/static/css/tokens.css");
 
 *, *::before, *::after { box-sizing: border-box; }
-html, body { height: 100%; }
+html { height: 100%; }
+body { min-height: 100%; }  /* not height: sticky children are trapped in a one-viewport body */
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 400 var(--fs-md)/1.55 var(--font-sans); -webkit-font-smoothing: antialiased;
@@ -422,3 +423,58 @@ details.stage[open] > summary::before { transform: rotate(90deg); }
 .collection p { margin: 2px 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
 .doc pre.mermaid { font-family: var(--font-sans); white-space: pre; }
 .doc pre.mermaid svg { max-width: 100%; height: auto; }
+
+/* ---- Documentation: three parts behind tabs ------------------------------ */
+.doc-tabs {
+  display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: stretch;
+  border-bottom: 1px solid var(--border); margin: calc(var(--space-6) * -1) 0 var(--space-5);
+  padding-top: var(--space-5); background: var(--bg);
+  position: sticky; top: var(--nav-h); z-index: 10;
+}
+.doc-tabs [role="tab"] {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: var(--space-2) var(--space-4) var(--space-3); cursor: pointer; text-align: left;
+  font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 600; color: var(--ink-3);
+}
+.doc-tabs [role="tab"]:hover { color: var(--ink); }
+.doc-tabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.doc-tabs .tab-note { display: block; font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 400; color: var(--ink-3); margin-top: 2px; }
+.doc-panels { position: relative; min-width: 0; }
+.toc { top: calc(var(--nav-h) + var(--doc-tabs-h) + var(--space-4)); max-height: calc(100vh - var(--nav-h) - var(--doc-tabs-h) - var(--space-6)); overflow-y: auto; }
+.doc.offstage { position: absolute; inset: 0 0 auto 0; visibility: hidden; pointer-events: none; }
+.doc:focus { outline: none; }
+
+.toc-title { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin: 0; }
+#toc { display: grid; gap: var(--space-2); }
+.toc a.sub { padding-left: var(--space-5); color: var(--ink-3); font-size: var(--fs-xs); }
+.toc a[aria-current="true"] { color: var(--teal-700); border-left-color: var(--teal-600); font-weight: 600; }
+
+.doc h2, .doc h3, .doc > span[id] { scroll-margin-top: calc(var(--nav-h) + var(--doc-tabs-h) + var(--space-4)); }
+.next-part { margin-top: var(--space-6); padding-top: var(--space-3); border-top: 1px solid var(--border); font-size: var(--fs-sm); color: var(--ink-3); }
+
+.table-scroll { overflow-x: auto; margin: var(--space-3) 0 var(--space-4); }
+.table-scroll table { margin: 0; }
+
+.glossary { columns: 2; column-gap: var(--space-6); max-width: 140ch; margin: var(--space-3) 0 var(--space-4); }
+.glossary > div { break-inside: avoid; margin: 0 0 var(--space-3); }
+.glossary dt { font-weight: 600; }
+.glossary dd { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+
+.contact-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: var(--space-4); max-width: 140ch; }
+.contact-cards p { margin: 0; padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-sm); }
+
+@media (max-width: 900px) {
+  .doc-tabs { position: static; margin-top: 0; padding-top: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .doc-tabs [role="tab"] { white-space: nowrap; font-size: var(--fs-md); }
+  .doc-tabs .tab-note { display: none; }
+  .doc h2, .doc h3, .doc > span[id] { scroll-margin-top: calc(var(--nav-h) + var(--space-4)); }
+  .glossary { columns: 1; }
+  .table-scroll table { min-width: 34rem; }
+}
+
+/* Printing ignores the tabs: every part is laid out one after another. */
+@media print {
+  .site-nav, .doc-tabs, .toc, .next-part { display: none !important; }
+  .doc-layout { display: block; }
+  .doc-panels .doc[hidden] { display: block !important; }
+}
