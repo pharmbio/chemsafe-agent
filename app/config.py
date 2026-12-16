@@ -25,7 +25,7 @@ logger = logging.getLogger("chemsafe")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 
 APP_TITLE = os.environ.get("APP_TITLE", "CHESS")
-APP_VERSION = os.environ.get("APP_VERSION", "2.0")
+APP_VERSION = os.environ.get("APP_VERSION", "2.1")
 APP_DESCRIPTION = os.environ.get(
     "APP_DESCRIPTION",
     "Planning-first chemical safety workflow assistant with human approval and scoped outputs.",
@@ -95,6 +95,14 @@ SUMMARY_MODEL = os.environ.get("SUMMARY_MODEL", "gpt-5.4")
 APPROVAL_JUDGE_MODEL = os.environ.get("APPROVAL_JUDGE_MODEL", "gpt-5.4-mini")
 CONTEXT_SUMMARY_MODEL = os.environ.get("CONTEXT_SUMMARY_MODEL", "gpt-5.4-mini")
 TASK_CLASSIFIER_MODEL = os.environ.get("TASK_CLASSIFIER_MODEL", "gpt-5.4-mini")
+
+# Exploratory checks the planner may run before it drafts, with `read_files` and
+# `python_executor`: enough to see what an input really is, never enough to start the
+# work. Counted per plan presented (the budget refreshes when the human asks for a
+# revision) and enforced by withdrawing the tools, not by asking nicely — a planner
+# left holding python_executor will otherwise do the task before anyone approved it.
+# 0 restores the prompt-only planner.
+PLANNING_PROBE_MAX_CALLS = int(os.environ.get("PLANNING_PROBE_MAX_CALLS", "6"))
 
 # Counts every superstep across the graph and its react sub-agents (~2 per
 # model+tool exchange). 100 truncated long plan-driven runs mid-execution.

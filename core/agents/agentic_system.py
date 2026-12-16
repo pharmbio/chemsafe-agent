@@ -402,9 +402,21 @@ def _route_after_human(state: AgentGraphState) -> Literal["planning_agent", "app
 
 
 def _latest_plan(messages: list[BaseMessage]) -> str:
+    """The plan the planner last presented.
+
+    Skips the planner's exploratory turns: every message it emits carries its
+    name, tool calls included, so a pass that ended mid-probe (a step or
+    recursion ceiling) would otherwise hand `human_chat` an empty plan to
+    interrupt on and `plan_init` nothing to parse.
+    """
     for message in reversed(messages):
-        if getattr(message, "name", None) == "planning_agent":
-            return getattr(message, "content", "") or ""
+        if getattr(message, "name", None) != "planning_agent":
+            continue
+        if getattr(message, "tool_calls", None):
+            continue
+        content = getattr(message, "content", "") or ""
+        if isinstance(content, str) and content.strip():
+            return content
     return ""
 
 
