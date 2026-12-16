@@ -40,6 +40,7 @@
       <a href="#guidelines">Guidelines</a>
       <a href="#search">Guideline search</a>
       <a href="#links">Links</a>
+      <a href="#versions">Versions</a>
       <a href="#contact">Contact</a>
     </nav>
     <article class="doc">
@@ -52,7 +53,7 @@
       <ol class="steps">
         <li><div><b>Open the workspace and choose New task.</b> Each task is its own conversation with its own files. Your tasks are listed in the left column, and only you can see them.</div></li>
         <li><div><b>Write your request in natural language.</b> Say what you need, for example a classification, an exposure limit, a hazard profile or a read-across. If the task involves your own data, attach the files first.</div></li>
-        <li><div><b>Read the plan.</b> For a multi-step request, the planning agent replies with a plan before anything runs. Read it carefully to spot any unexpected step, and to add any step you would like included.</div></li>
+        <li><div><b>Read the plan.</b> For a multi-step request, the planning agent replies with a plan before the assessment runs. It may first take a quick look at the files you attached — enough to see what they hold, so the plan fits your data — but no retrieval, modelling or analysis happens until you approve. Read the plan carefully to spot any unexpected step, and to add any step you would like included.</div></li>
         <li><div><b>Approve the plan, or ask for changes.</b> Click <b>Approve plan</b>, or reply in plain language, for example <em>go ahead</em> or <em>skip the read-across</em>. A reply is read as either approval or a request for changes, and the plan is revised until you approve it.</div></li>
         <li><div><b>Monitor the task.</b> Three tabs show the run while it works:
           <ul>
@@ -67,7 +68,7 @@
       <h2 id="example">An example to start from</h2>
       <p>A request of this form carries enough detail for the planning agent to produce a plan without asking for clarification:</p>
       <blockquote>Substance: toluene, CAS 108-88-3. I need the harmonised CLP classification, the occupational exposure limits that apply in the EU, and the handling and storage requirements for a university teaching laboratory. Give the source for every value.</blockquote>
-      <p>The plan returned for it will name the steps and the sources they will be taken from: resolve the identifier, retrieve the harmonised classification, retrieve the exposure limits from the EU and US sources separately because they are set by different bodies, retrieve the handling and storage requirements from the indexed guidance, and assemble the report. You approve the plan, or remove a step you do not need, before anything runs.</p>
+      <p>The plan returned for it will name the steps and the sources they will be taken from: resolve the identifier, retrieve the harmonised classification, retrieve the exposure limits from the EU and US sources separately because they are set by different bodies, retrieve the handling and storage requirements from the indexed guidance, and assemble the report. You approve the plan, or remove a step you do not need, before any of it runs.</p>
       <p>To follow up on the data generated during your analysis, type your input directly in the same task. To ask about a different topic, click <b>New task</b>.</p>
 
       <h2 id="expect">What to expect from a run</h2>
@@ -206,6 +207,16 @@ flowchart LR
         <li><a href="https://serve.scilifelab.se/" target="_blank" rel="noopener noreferrer">SciLifeLab Serve</a>: the platform that hosts the predictive model services.</li>
         <li><a href="https://github.com/swansonk14/admet_ai" target="_blank" rel="noopener noreferrer">ADMET-AI</a>: the ADMET prediction models.</li>
       </ul>
+
+      <h2 id="versions">Versions</h2>
+      <table>
+        <thead><tr><th>Version</th><th>What it brought</th></tr></thead>
+        <tbody>
+          <tr><td>v1.0</td><td>The core CHESS engine, with a prototype Gradio interface.</td></tr>
+          <tr><td>v2.0</td><td>The core CHESS engine, with a production web interface.</td></tr>
+          <tr><td>v2.1</td><td>The planning agent may read and examine input files before it writes the plan.</td></tr>
+        </tbody>
+      </table>
 
       <h2 id="contact">Contact</h2>
       <p>Questions, bug reports or access requests:</p>
