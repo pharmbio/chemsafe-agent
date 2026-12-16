@@ -8,7 +8,6 @@ checked against the database before anything is read or written.
 from __future__ import annotations
 
 import asyncio
-import csv
 import hashlib
 import json
 import shutil
@@ -53,11 +52,8 @@ from backend.utils.storage_paths import thread_data_root
 
 API = APIRouter(prefix="/api")
 
-# Served inline; everything else is an attachment. An agent can write an .html or .svg
-# file, and rendering one on this origin would run its script with the user's session.
-INLINE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
-PREVIEW_ROWS = 100
-PREVIEW_TEXT_CHARS = 20000
+# Which files may be rendered in the browser is decided beside `file_kind`, in payloads.
+INLINE_TYPES = payloads.INLINE_TYPES
 
 
 class Credentials(BaseModel):
@@ -377,54 +373,15 @@ async def download(
     )
 
 
-def _table_preview(path: Path) -> Dict[str, Any]:
-    suffix = path.suffix.lower()
-    rows: List[List[str]] = []
-    if suffix == ".xlsx":
-        from openpyxl import load_workbook
-
-        workbook = load_workbook(path, read_only=True, data_only=True)
-        sheet = workbook.worksheets[0]
-        for row in sheet.iter_rows(max_row=PREVIEW_ROWS + 1, values_only=True):
-            rows.append(["" if cell is None else str(cell) for cell in row])
-        workbook.close()
-        note = f"Sheet “{sheet.title}”"
-    else:
-        delimiter = "\t" if suffix == ".tsv" else ","
-        with open(path, newline="", encoding="utf-8", errors="replace") as handle:
-            for index, row in enumerate(csv.reader(handle, delimiter=delimiter)):
-                rows.append(row)
-                if index >= PREVIEW_ROWS:
-                    break
-        note = ""
-    header, body = (rows[0], rows[1:]) if rows else ([], [])
-    return {
-        "type": "table",
-        "columns": header,
-        "rows": body[:PREVIEW_ROWS],
-        "truncated": len(body) > PREVIEW_ROWS,
-        "note": note,
-    }
-
-
 @API.get("/threads/{thread_id}/preview")
 async def preview(
     key: str, thread_id: str = Depends(_owned), user: UserRecord = Depends(require_user)
 ) -> Dict[str, Any]:
     path = _resolve(user, thread_id, key)
+    # The kind comes from the listing rather than the path, so a file the listing will not
+    # show is never previewed either.
     kind = next((row["kind"] for row in payloads.list_files(str(user.id), thread_id) if row["key"] == key), "binary")
-    if kind == "table":
-        try:
-            return await asyncio.to_thread(_table_preview, path)
-        except Exception as exc:  # noqa: BLE001 - a damaged file should not be a server error
-            return {"type": "none", "message": f"Could not read this table: {exc}"}
-    if kind == "text":
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            text = handle.read(PREVIEW_TEXT_CHARS + 1)
-        return {"type": "text", "text": text[:PREVIEW_TEXT_CHARS], "truncated": len(text) > PREVIEW_TEXT_CHARS}
-    if kind == "image":
-        return {"type": "image"}
-    return {"type": "none", "message": "No preview for this file type. Download it to open it."}
+    return await asyncio.to_thread(payloads.preview_payload, path, kind)
 
 
 __all__ = ["API"]

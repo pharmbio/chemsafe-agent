@@ -9,6 +9,7 @@ step, one of which has no tests.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import mimetypes
@@ -33,6 +34,18 @@ _BASES = {DATA_LABEL: DATA_ROOT, RESULTS_LABEL: RESULTS_ROOT}
 PREVIEW_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
 PREVIEW_TABLE_EXTENSIONS = {".csv", ".tsv", ".xlsx"}
 PREVIEW_TEXT_EXTENSIONS = {".txt", ".md", ".json", ".log", ".py", ".yaml", ".yml", ".html"}
+PREVIEW_PDF_EXTENSIONS = {".pdf"}
+PREVIEW_DOCUMENT_EXTENSIONS = {".docx"}
+
+# Served inline; everything else is an attachment. An agent can write an .html or .svg
+# file, and rendering one on this origin would run its script with the user's session.
+# A PDF is shown in the Files tab's iframe, so it is served inline.
+INLINE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf"}
+
+# How much of a file the Files tab shows: rows of a table, characters of text or of a
+# document's text. The reader downloads the file when they want the rest.
+PREVIEW_ROWS = 100
+PREVIEW_TEXT_CHARS = 20000
 
 _STATUS_NAMES = {
     plan_store.PENDING: "pending",
@@ -200,7 +213,19 @@ def _label_for(path: Path) -> Optional[tuple[str, str]]:
     return None
 
 
-def _kind(path: Path) -> str:
+def file_kind(path: Path) -> str:
+    '''How the Files tab should show this file, decided by its extension alone.
+
+    Parameters:
+    ---------
+    path (Path): the file; it is not opened here.
+
+    Returns:
+    ----------
+    kind (str): `image`, `table`, `text`, `pdf`, `document`, or `binary` for anything
+    with no preview.
+    '''
+
     suffix = path.suffix.lower()
     if suffix in PREVIEW_IMAGE_EXTENSIONS:
         return "image"
@@ -208,7 +233,201 @@ def _kind(path: Path) -> str:
         return "table"
     if suffix in PREVIEW_TEXT_EXTENSIONS:
         return "text"
+    if suffix in PREVIEW_PDF_EXTENSIONS:
+        return "pdf"
+    if suffix in PREVIEW_DOCUMENT_EXTENSIONS:
+        return "document"
     return "binary"
+
+
+# --- Previews -----------------------------------------------------------------
+
+
+def _table_preview(path: Path) -> Dict[str, Any]:
+    '''The head of a CSV, TSV or .xlsx table, as a header row and body rows.
+
+    The header, PREVIEW_ROWS rows to show, and one more: that last row is never shown, it
+    is how we know the file goes on. Reading exactly header + PREVIEW_ROWS made
+    `truncated` always False, so a 26 000-row table looked like a 100-row one.
+
+    Blocking: callers on the event loop run it in a thread.
+
+    Parameters:
+    ---------
+    path (Path): the table, already resolved and checked against its scope by the caller.
+
+    Returns:
+    ----------
+    preview (dict): `type` is `table`, with `columns`, `rows`, `truncated` and a `note`
+    naming the sheet for a workbook.
+    '''
+
+    wanted = PREVIEW_ROWS + 2
+    suffix = path.suffix.lower()
+    rows: List[List[str]] = []
+    if suffix == ".xlsx":
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(path, read_only=True, data_only=True)
+        sheet = workbook.worksheets[0]
+        for row in sheet.iter_rows(values_only=True):
+            cells = ["" if cell is None else str(cell) for cell in row]
+            # Formatting can extend a sheet with empty rows that would count as more data.
+            if any(cells):
+                rows.append(cells)
+                if len(rows) >= wanted:
+                    break
+        workbook.close()
+        note = f"Sheet “{sheet.title}”"
+    else:
+        delimiter = "\t" if suffix == ".tsv" else ","
+        with open(path, newline="", encoding="utf-8", errors="replace") as handle:
+            for row in csv.reader(handle, delimiter=delimiter):
+                if any(cell.strip() for cell in row):
+                    rows.append(row)
+                    if len(rows) >= wanted:
+                        break
+        note = ""
+    header, body = (rows[0], rows[1:]) if rows else ([], [])
+    return {
+        "type": "table",
+        "columns": header,
+        "rows": body[:PREVIEW_ROWS],
+        "truncated": len(body) > PREVIEW_ROWS,
+        "note": note,
+    }
+
+
+def _heading_level(style_name: str) -> int:
+    '''The heading level a .docx paragraph style stands for, or 0 when it is not a heading.
+
+    Parameters:
+    ---------
+    style_name (str): the paragraph's style name, such as `Title` or `Heading 2`.
+
+    Returns:
+    ----------
+    level (int): 1, 2 or 3; anything below Heading 3 is shown at level 3.
+    '''
+
+    # "Title" and "Heading 1" read as the top level; anything below Heading 3 is one level.
+    if style_name == "Title":
+        return 1
+    if style_name.startswith("Heading "):
+        number = style_name.removeprefix("Heading ").strip()
+        if number.isdigit():
+            return min(int(number), 3)
+    return 0
+
+
+def _document_preview(path: Path) -> Dict[str, Any]:
+    '''A .docx as blocks of text, in the order they appear in the document.
+
+    Only the structure that reads without the original layout is kept: headings, paragraphs,
+    list items and tables. The text is bounded by PREVIEW_TEXT_CHARS and each table by
+    PREVIEW_ROWS, as the other previews are.
+
+    Blocking: callers on the event loop run it in a thread.
+
+    Parameters:
+    ---------
+    path (Path): the .docx file.
+
+    Returns:
+    ----------
+    preview (dict): `type` is `document`, with `blocks` (each a `heading`, `paragraph`, `list`
+    or `table`), `truncated`, and a `note` when the document holds pictures that are not shown.
+    '''
+
+    from docx import Document
+    from docx.table import Table
+
+    document = Document(str(path))
+    blocks: List[Dict[str, Any]] = []
+    budget = PREVIEW_TEXT_CHARS
+    truncated = False
+
+    for item in document.iter_inner_content():
+        if budget <= 0:
+            truncated = True
+            break
+        if isinstance(item, Table):
+            rows: List[List[str]] = []
+            for row in item.rows:
+                if len(rows) > PREVIEW_ROWS:
+                    break
+                # A merged cell is returned once per grid column it spans; show it once.
+                cells, previous = [], None
+                for cell in row.cells:
+                    if cell._tc is not previous:
+                        cells.append(cell.text.strip())
+                    previous = cell._tc
+                rows.append(cells)
+                budget -= sum(len(cell) for cell in cells)
+            if rows:
+                truncated = truncated or len(rows) > PREVIEW_ROWS
+                blocks.append({"kind": "table", "rows": rows[:PREVIEW_ROWS]})
+            continue
+
+        text = item.text.strip()
+        if not text:
+            continue
+        if len(text) > budget:
+            text, truncated = text[:budget], True
+        budget -= len(text)
+        style_name = item.style.name if item.style is not None else ""
+        level = _heading_level(style_name)
+        properties = item._p.pPr
+        if level:
+            blocks.append({"kind": "heading", "level": level, "text": text})
+        elif style_name.startswith("List") or (properties is not None and properties.numPr is not None):
+            if blocks and blocks[-1]["kind"] == "list":
+                blocks[-1]["items"].append(text)
+            else:
+                blocks.append({"kind": "list", "items": [text]})
+        else:
+            blocks.append({"kind": "paragraph", "text": text})
+
+    pictures = len(document.inline_shapes)
+    note = f"{pictures} picture{'s' if pictures != 1 else ''} not shown in the preview." if pictures else ""
+    return {"type": "document", "blocks": blocks, "truncated": truncated or budget < 0, "note": note}
+
+
+def preview_payload(path: Path, kind: str) -> Dict[str, Any]:
+    '''What the Files tab shows for one file.
+
+    Blocking: callers on the event loop run it in a thread. A file that cannot be parsed is
+    reported as a preview with no content, never as a server error: a damaged table an agent
+    wrote should not take the Files tab down with it.
+
+    Parameters:
+    ---------
+    path (Path): the file, already resolved and checked against its scope by the caller.
+    kind (str): `image`, `table`, `text`, `pdf`, `document` or `binary`, from `file_kind`.
+
+    Returns:
+    ----------
+    preview (dict): `type` is `table` (columns, rows), `text`, `document` (blocks), `image` or
+    `pdf` (both shown from the file itself), or `none` with a message.
+    '''
+
+    if kind == "table":
+        try:
+            return _table_preview(path)
+        except Exception as exc:  # noqa: BLE001 - a damaged file should not be a server error
+            return {"type": "none", "message": f"Could not read this table: {exc}"}
+    if kind == "text":
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read(PREVIEW_TEXT_CHARS + 1)
+        return {"type": "text", "text": text[:PREVIEW_TEXT_CHARS], "truncated": len(text) > PREVIEW_TEXT_CHARS}
+    if kind == "document":
+        try:
+            return _document_preview(path)
+        except Exception as exc:  # noqa: BLE001 - a damaged file should not be a server error
+            return {"type": "none", "message": f"Could not read this document: {exc}"}
+    if kind in ("image", "pdf"):
+        return {"type": kind}
+    return {"type": "none", "message": "No preview for this file type. Download it to open it."}
 
 
 def _conversation_roots(user_id: str, thread_id: str) -> List[Path]:
@@ -278,7 +497,7 @@ def list_files(user_id: str, thread_id: str) -> List[Dict[str, Any]]:
                 "folder": str(Path(located[1]).parent.name) if len(Path(located[1]).parts) > 1 else "",
                 "role": role,
                 "size": stat.st_size,
-                "kind": _kind(path),
+                "kind": file_kind(path),
                 "modified": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                 "mime": mimetypes.guess_type(path.name)[0] or "application/octet-stream",
             }
@@ -321,10 +540,13 @@ def resolve_file(user_id: str, thread_id: str, key: str) -> Optional[Path]:
 
 
 __all__ = [
+    "INLINE_TYPES",
     "entries_payload",
     "entry_hash",
     "entry_payload",
+    "file_kind",
     "list_files",
     "plan_payload",
+    "preview_payload",
     "resolve_file",
 ]

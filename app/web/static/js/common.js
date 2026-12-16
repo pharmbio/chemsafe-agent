@@ -65,6 +65,47 @@
     return node;
   }
 
+  // A rendered table of rows; `head` is the header row, or null when the rows have none.
+  function previewTable(head, rows) {
+    return h("table", {}, [
+      head ? h("thead", {}, h("tr", {}, head.map((c) => h("th", { text: c, title: c })))) : null,
+      h("tbody", {}, rows.map((r) => h("tr", {}, r.map((c) => h("td", { text: c, title: c }))))),
+    ]);
+  }
+
+  // The nodes a file preview shows, from the server's preview payload. `src` is the file's
+  // own URL, which images and PDFs are shown from.
+  // DOM append() renders null as the text "null", so every list is filtered before it is
+  // used: the Files tab used to print "null" under a file that was not truncated.
+  function renderPreview(data, src, name) {
+    const hint = (text) => h("p", { class: "hint", text });
+    let nodes;
+    if (data.type === "image") nodes = [h("img", { src, alt: name })];
+    else if (data.type === "pdf") nodes = [h("iframe", { class: "preview-pdf", src, title: name })];
+    else if (data.type === "text") nodes = [h("pre", { text: data.text }), data.truncated ? hint("Showing the first part of the file.") : null];
+    else if (data.type === "table") {
+      nodes = [
+        data.note ? hint(data.note) : null,
+        previewTable(data.columns, data.rows),
+        data.truncated ? hint("Showing the first " + data.rows.length + " rows.") : null,
+      ];
+    } else if (data.type === "document") {
+      const heading = { 1: "h3", 2: "h4", 3: "h5" };
+      nodes = [
+        data.note ? hint(data.note) : null,
+        h("div", { class: "preview-doc" }, data.blocks.map((b) => {
+          if (b.kind === "heading") return h(heading[b.level] || "h5", { text: b.text });
+          if (b.kind === "list") return h("ul", {}, b.items.map((t) => h("li", { text: t })));
+          if (b.kind === "table") return previewTable(b.rows.length > 1 ? b.rows[0] : null, b.rows.length > 1 ? b.rows.slice(1) : b.rows);
+          return h("p", { text: b.text });
+        })),
+        data.truncated ? hint("Showing the first part of the document.") : null,
+        data.blocks.length ? null : h("p", { class: "muted", text: "This document has no text to show." }),
+      ];
+    } else nodes = [h("p", { class: "muted", text: data.message || "No preview." })];
+    return nodes.filter(Boolean);
+  }
+
   const toggle = document.getElementById("nav-toggle");
   const links = document.getElementById("nav-links");
   if (toggle && links) {
@@ -86,5 +127,5 @@
     brand.appendChild(badge);
   }).catch(() => {});
 
-  window.RA = { api, formatSize, formatDuration, formatWhen, h };
+  window.RA = { api, formatSize, formatDuration, formatWhen, h, renderPreview };
 })();

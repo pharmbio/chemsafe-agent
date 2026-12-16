@@ -79,8 +79,9 @@ def _collection(collection: Dict[str, str], extra: str = "") -> str:
 def _models() -> str:
     safechem = [
         [f"<span class='mono'>{escape(m['name'])}</span>", escape(m["endpoint"]),
-         _link(model_url(m["name"]), model_url(m["name"]).removeprefix("https://"))]
+         _link(docs, docs.removeprefix("https://"))]
         for m in PREDICTIVE_MODELS
+        for docs in [model_url(m["name"]) + "/redoc"]
     ]
     admet = [[escape(category), escape(", ".join(names))] for category, names in ADMET_AI_MODELS.items()]
     return (

@@ -6,7 +6,7 @@
 <title>Documentation · CHESS</title>
 <meta name="description" content="How CHESS works, what it draws on, and how to get reliable results from it.">
 <link rel="icon" href="/static/img/logo.png" type="image/png">
-<link rel="stylesheet" href="/static/css/app.css?v=3">
+<link rel="stylesheet" href="/static/css/app.css?v=6">
 </head>
 <body>
 <header class="site-nav">
@@ -32,9 +32,7 @@
       <a href="#expect">What to expect</a>
       <a href="#report">Reading the report</a>
       <a href="#trouble">Troubleshooting</a>
-      <a href="#privacy">Your data</a>
       <a href="#glossary">Glossary</a>
-      <a href="#problem">The problem</a>
       <a href="#agents">Agent system</a>
       <a href="#skills">Skills</a>
       <a href="#databases">Databases</a>
@@ -42,18 +40,18 @@
       <a href="#guidelines">Guidelines</a>
       <a href="#search">Guideline search</a>
       <a href="#links">Links</a>
+      <a href="#contact">Contact</a>
     </nav>
     <article class="doc">
 
       <h2 id="about">What CHESS is</h2>
       <p>CHESS (Chemical Safety System) is an AI-powered assistant for chemical safety analysis. It retrieves evidence from regulatory and scientific databases, consults official guidance, and applies predictive models when experimental data are unavailable. It delivers structured reports with traceable sources for every reported value.</p>
       <p>From identifying hazard classifications and applicable occupational exposure limits to assessing spill-response procedures and conducting read-across analyses, CHESS helps turn complex chemical safety data into actionable evidence.</p>
-      <p><b>Evidence at your fingertips. Informed decisions in your hands.</b></p>
 
       <h2 id="start">Quick start</h2>
       <ol class="steps">
         <li><div><b>Open the workspace and choose New task.</b> Each task is its own conversation with its own files. Your tasks are listed in the left column, and only you can see them.</div></li>
-        <li><div><b>Write your request in natural language.</b> Say what you need, for example a classification, an exposure limit, a hazard profile or a read-across. Name the substance with a CAS number, EC number or SMILES. If the task involves your own data, attach the files first and say what each file holds.</div></li>
+        <li><div><b>Write your request in natural language.</b> Say what you need, for example a classification, an exposure limit, a hazard profile or a read-across. If the task involves your own data, attach the files first.</div></li>
         <li><div><b>Read the plan.</b> For a multi-step request, the planning agent replies with a plan before anything runs. Read it carefully to spot any unexpected step, and to add any step you would like included.</div></li>
         <li><div><b>Approve the plan, or ask for changes.</b> Click <b>Approve plan</b>, or reply in plain language, for example <em>go ahead</em> or <em>skip the read-across</em>. A reply is read as either approval or a request for changes, and the plan is revised until you approve it.</div></li>
         <li><div><b>Monitor the task.</b> Three tabs show the run while it works:
@@ -85,23 +83,11 @@
         <tbody><tr><td>No plan is offered; the agent answers immediately</td><td>The request was classified as simple or follow-up.</td><td>State explicitly that you want a multi-step assessment, or add the endpoints you need.</td></tr><tr><td>The report describes a substance you did not mean</td><td>The identifier was ambiguous or mistyped.</td><td>Check the identifier resolved in the first step of the Detail trace, and restate it as a CAS number or SMILES.</td></tr><tr><td>A value appears with no source</td><td>The run could not retrieve one.</td><td>Ask for the source. Until it is given, the value is unverified and must not be carried forward.</td></tr><tr><td>No data are found for an endpoint</td><td>No measured value exists in the indexed sources.</td><td>Ask for a read-across or a model prediction, and read the applicability-domain statement that comes with it.</td></tr><tr><td>A prediction is flagged outside the applicability domain</td><td>The substance is unlike the model&#x27;s training set.</td><td>Do not report the value. Seek measured data or a closer analogue.</td></tr><tr><td>The run stopped part way</td><td>Stop was used, or a step failed.</td><td>The finished work is kept. Open the Files tab and the Detail trace, then restart from the step that failed.</td></tr><tr><td>A limit differs from the one you expected</td><td>A different jurisdiction, issuing body or edition.</td><td>Compare the issuing body and the date beside the value before concluding that either is wrong.</td></tr></tbody>
       </table>
 
-      <h2 id="privacy">Your data and what leaves the workspace</h2>
-      <p>Four questions must be answered: which identifiers and file contents are transmitted to external services, and which remain in the workspace; whether attached files are retained after a task ends, and for how long; who other than the user can read a task; and whether task content is used to train any model. Until these are answered, assume that any substance identifier submitted to a predictive model or a public database leaves the workspace.</p>
-
       <h2 id="glossary">Glossary</h2>
       <table>
         <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
         <tbody><tr><td>Applicability domain</td><td>The range of chemical structures and properties over which a model&#x27;s predictions have been shown to hold. A prediction outside it carries no evidential weight.</td></tr><tr><td>CAS number</td><td>A registry number that identifies a substance uniquely.</td></tr><tr><td>CLP</td><td>The EU Regulation on Classification, Labelling and Packaging of substances and mixtures.</td></tr><tr><td>CLH</td><td>Harmonised classification and labelling: the EU process by which a classification becomes binding across member states.</td></tr><tr><td>Conformal prediction</td><td>A method that returns, with each prediction, a region that contains the true value at a stated confidence level.</td></tr><tr><td>DNEL</td><td>Derived No-Effect Level: the level of exposure above which humans should not be exposed, derived under REACH.</td></tr><tr><td>GHS</td><td>The UN Globally Harmonized System of Classification and Labelling of Chemicals.</td></tr><tr><td>IDLH</td><td>Immediately Dangerous to Life or Health: an airborne concentration that threatens life, would cause irreversible health effects, or would impair a worker&#x27;s ability to escape.</td></tr><tr><td>PBT / vPvB</td><td>Persistent, bioaccumulative and toxic / very persistent and very bioaccumulative.</td></tr><tr><td>PNEC</td><td>Predicted No-Effect Concentration: the environmental concentration below which adverse effects are not expected.</td></tr><tr><td>QMRF</td><td>QSAR Model Reporting Format: the OECD form that documents a model.</td></tr><tr><td>QPRF</td><td>QSAR Prediction Reporting Format: the OECD form that documents one prediction for one substance.</td></tr><tr><td>(Q)SAR</td><td>(Quantitative) structure-activity relationship: a model that predicts a property from chemical structure.</td></tr><tr><td>Read-across</td><td>The use of data from one or more analogous substances to fill a data gap for the substance of interest.</td></tr><tr><td>REACH</td><td>The EU Regulation on Registration, Evaluation, Authorisation and Restriction of Chemicals.</td></tr><tr><td>REL</td><td>Recommended Exposure Limit, issued by NIOSH.</td></tr><tr><td>SMILES</td><td>A line notation that encodes a chemical structure as a text string.</td></tr><tr><td>SOP</td><td>Standard operating procedure.</td></tr><tr><td>Weight of evidence</td><td>An assessment that weighs several sources together where no single source is conclusive.</td></tr></tbody>
       </table>
-
-      <h2 id="problem">The problem of chemical safety assessment</h2>
-      <p>A chemical safety assessment answers questions such as how hazardous a substance is, what exposure is acceptable, and how to handle, store and dispose of it. The answer has to be defensible, so every statement must trace to an authoritative source. That is hard for three reasons.</p>
-      <div class="cards">
-        <div class="card"><h4>The evidence is scattered</h4><p>Hazard classifications, occupational limits, registration dossiers, literature and in-house procedures sit in different databases and documents, each with its own format.</p></div>
-        <div class="card"><h4>Data are often missing</h4><p>Many substances have no measured value for the endpoint you need. The gap is filled with read-across to similar substances and with model predictions, and each needs a stated domain of validity.</p></div>
-        <div class="card"><h4>A wrong number does harm</h4><p>A limit quoted from memory can be wrong, outdated or for a different jurisdiction. Procedures and thresholds must come from the governing guideline, not from a model's recall.</p></div>
-      </div>
-      <p>CHESS therefore separates deciding what to do from doing it. For a multi-step question it writes a plan and stops. You read the plan, correct the scope and approve it. Only then does the execute agent run it, and the summary agent flags any claim it could not verify instead of presenting it as fact.</p>
 
       <h2 id="agents">Agent system</h2>
       <p>Every request first passes a task classifier, which picks one of four routes. Only a complex request goes through planning and your approval.</p>
@@ -220,10 +206,15 @@ flowchart LR
         <li><a href="https://serve.scilifelab.se/" target="_blank" rel="noopener noreferrer">SciLifeLab Serve</a>: the platform that hosts the predictive model services.</li>
         <li><a href="https://github.com/swansonk14/admet_ai" target="_blank" rel="noopener noreferrer">ADMET-AI</a>: the ADMET prediction models.</li>
       </ul>
+
+      <h2 id="contact">Contact</h2>
+      <p>Questions, bug reports or access requests:</p>
+      <p><b>Dinh Long Huynh</b>, PhD student<br>Uppsala University and Science for Life Laboratory, Uppsala<br>Email: <a href="mailto:dinh-long.huynh@uu.se">dinh-long.huynh@uu.se</a><br>GitHub: <a href="https://github.com/DinhLongHuynh" target="_blank" rel="noopener noreferrer">DinhLongHuynh</a><br>ORCID: <a href="https://orcid.org/0009-0009-4954-8935" target="_blank" rel="noopener noreferrer">0009-0009-4954-8935</a></p>
+      <p><b>Edgar López López</b>, Postdoctoral researcher<br>Department of Pharmaceutical Biosciences, Uppsala University<br>Email: <a href="mailto:edgar.lopez@uu.se">edgar.lopez@uu.se</a><br>GitHub: <a href="https://github.com/EdgL2" target="_blank" rel="noopener noreferrer">EdgL2</a><br>ORCID: <a href="https://orcid.org/0000-0002-7422-6059" target="_blank" rel="noopener noreferrer">0000-0002-7422-6059</a></p>
     </article>
   </div>
 </main>
-<script src="/static/js/common.js"></script>
+<script src="/static/js/common.js?v=6"></script>
 <script src="/static/js/vendor/mermaid.min.js"></script>
 <script>
   mermaid.initialize({
