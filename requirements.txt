@@ -1,6 +1,9 @@
 # Generated from the active `safechem` conda environment using installed package versions.
 argon2-cffi==25.1.0
 chromadb==1.5.7
+# chromadb only asks for tokenizers>=0.13.2; tokenizers 1.0 (2026-12-15) dropped
+# Tokenizer.enable_truncation/enable_padding, which chroma's default ONNX embedder calls.
+tokenizers==0.22.2
 email-validator==2.3.0
 fastapi==0.128.0
 httpx==0.28.1
