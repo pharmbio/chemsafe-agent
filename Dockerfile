@@ -1,4 +1,4 @@
-# ChemSafeAgent Docker Container
+# CHESS Docker Container
 FROM python:3.12-slim
 
 # Set environment variables
