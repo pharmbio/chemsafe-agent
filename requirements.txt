@@ -11,6 +11,10 @@ langchain==1.2.3
 langchain-classic==1.0.3
 langchain-community==0.4.1
 langchain-core==1.2.28
+# `langchain-openai` and `openai` are the client for SciLifeLab's Open LLM service, not
+# a dependency on OpenAI: the service speaks the OpenAI Chat Completions protocol and
+# this is the SDK for it. Removing them removes every model call. See
+# backend/utils/chat_models.py.
 langchain-openai==1.1.7
 langdetect==1.0.9
 langgraph==1.0.5

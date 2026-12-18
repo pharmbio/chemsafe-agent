@@ -4,6 +4,7 @@ from langchain_core.messages import BaseMessage, HumanMessage
 from langgraph.prebuilt import create_react_agent
 
 from app.config import PLANNING_PROBE_MAX_CALLS
+from backend.utils.loop_guard import guarded_tool_node
 from core.agents.context import AgentGraphState
 from core.prompts.prompts import PLANNING_AGENT_SYSTEM_PROMPT
 from core.tools.python_executor import python_executor
@@ -59,7 +60,7 @@ def build_planning_agent(
     if PLANNING_PROBE_MAX_CALLS <= 0:
         return create_react_agent(
             model=llm,
-            tools=[],
+            tools=guarded_tool_node([]),
             name="planning_agent",
             prompt=PLANNING_AGENT_SYSTEM_PROMPT,
             pre_model_hook=pre_model_hook,
@@ -82,7 +83,7 @@ def build_planning_agent(
 
     return create_react_agent(
         model=select_model,
-        tools=PLANNING_TOOLS,
+        tools=guarded_tool_node(PLANNING_TOOLS),
         name="planning_agent",
         prompt=PLANNING_AGENT_SYSTEM_PROMPT,
         pre_model_hook=pre_model_hook,

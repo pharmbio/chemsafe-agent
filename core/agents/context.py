@@ -768,7 +768,7 @@ def render_transcript(messages: Sequence[BaseMessage]) -> str:
     """Flatten messages into a labelled transcript for the compressor.
 
     Passing raw message objects risked sending an orphaned ToolMessage once the
-    window was clipped, which the OpenAI API rejects. The compressor only needs
+    window was clipped, which the chat API rejects. The compressor only needs
     to read the exchange, not participate in it.
     """
     lines: List[str] = []

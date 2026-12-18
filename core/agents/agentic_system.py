@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from typing import Any, Literal
 
-from langchain.chat_models import init_chat_model
 from langchain_core.messages import (
     AIMessage,
     BaseMessage,
@@ -32,7 +31,6 @@ from app.config import (
     CRITIC_STEPWISE_ENABLED,
     CRITIC_STEPWISE_ISOLATED,
     EXECUTE_MODEL,
-    OPENAI_API_KEY,
     PLANNING_MODEL,
     SUMMARY_MODEL,
     TASK_CLASSIFIER_MODEL,
@@ -55,6 +53,7 @@ from core.agents.context import (
     should_summarize,
 )
 from backend.utils import critic_gate, plan_store
+from backend.utils.chat_models import build_chat_model
 from core.agents import critic_context
 from core.agents.critic_agent import build_critic_agent, build_stepwise_critic_agent
 from core.agents.execute_agent import build_execute_agent
@@ -211,11 +210,7 @@ _task_classifier_llm = None
 def _get_approval_judge_llm():
     global _approval_judge_llm
     if _approval_judge_llm is None:
-        base = init_chat_model(
-            APPROVAL_JUDGE_MODEL,
-            model_provider="openai",
-            api_key=OPENAI_API_KEY,
-        )
+        base = build_chat_model(APPROVAL_JUDGE_MODEL, stream=False)
         _approval_judge_llm = base.with_structured_output(PlanFeedbackVerdict)
     return _approval_judge_llm
 
@@ -223,11 +218,7 @@ def _get_approval_judge_llm():
 def _get_context_summary_llm():
     global _context_summary_llm
     if _context_summary_llm is None:
-        base = init_chat_model(
-            CONTEXT_SUMMARY_MODEL,
-            model_provider="openai",
-            api_key=OPENAI_API_KEY,
-        )
+        base = build_chat_model(CONTEXT_SUMMARY_MODEL, stream=False)
         _context_summary_llm = base.with_structured_output(ContextDigest)
     return _context_summary_llm
 
@@ -235,11 +226,7 @@ def _get_context_summary_llm():
 def _get_task_classifier_llm():
     global _task_classifier_llm
     if _task_classifier_llm is None:
-        base = init_chat_model(
-            TASK_CLASSIFIER_MODEL,
-            model_provider="openai",
-            api_key=OPENAI_API_KEY,
-        )
+        base = build_chat_model(TASK_CLASSIFIER_MODEL, stream=False)
         _task_classifier_llm = base.with_structured_output(TaskClassification)
     return _task_classifier_llm
 
@@ -1639,10 +1626,10 @@ async def create_app(
     use_context_compression: bool = True,
     use_critic: bool = True,
 ):
-    planning_llm = init_chat_model(PLANNING_MODEL, model_provider="openai", api_key=OPENAI_API_KEY)
-    execute_llm = init_chat_model(EXECUTE_MODEL, model_provider="openai", api_key=OPENAI_API_KEY)
-    summary_llm = init_chat_model(SUMMARY_MODEL, model_provider="openai", api_key=OPENAI_API_KEY)
-    critic_llm = init_chat_model(CRITIC_MODEL, model_provider="openai", api_key=OPENAI_API_KEY)
+    planning_llm = build_chat_model(PLANNING_MODEL)
+    execute_llm = build_chat_model(EXECUTE_MODEL)
+    summary_llm = build_chat_model(SUMMARY_MODEL)
+    critic_llm = build_chat_model(CRITIC_MODEL)
 
     pre_model_hook = build_pre_model_state if use_context_compression else build_uncompressed_pre_model_state
 

@@ -36,7 +36,7 @@ Chemical safety assessment requires reasoning over heterogeneous data (molecular
 
 ### Prerequisites
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- OpenAI API key from [platform.openai.com](https://platform.openai.com/)
+- An API key for [SciLifeLab's Open LLM service](https://openllm.scilifelab.se/). Every model CHESS uses — the agents, the approval judge and the guideline index's embeddings — is an open-weight model served there, so this is the only model credential it needs.
 - A [Supabase](https://supabase.com/) project: used as the PostgreSQL backend for LangGraph checkpointing and user authentication (copy its connection string). (Optional) We also have a [self-hosted template for Supabase](https://github.com/DinhLongHuynh/Supabase-template/) if you need one.
 - The prebuilt **persistence/ folder**: it will be downloaded separately (see step 2 below)
 - (Optional) LangSmith account for tracing from [smith.langchain.com](https://smith.langchain.com/)
@@ -50,13 +50,13 @@ cd chemsafe-agent
 
 # 2. Download the prebuilt persistence/ folder and place it under chemsafe-agent/
 #    Download persistence.zip (~6 GB, including guidelines vector store and pre-trained ML models) from Google Drive:
-#      https://drive.google.com/file/d/1Z9l_eHd6tAPct4ZiLIgsIjcN9-ykmJP5/view?usp=sharing
+#      https://drive.google.com/file/d/1HhR4219yOWGp3CoyuB8wROLXUAORPJFA/view?usp=share_link
 #    Then unzip it and put it under chemsafe-agent/, for example:
 unzip ~/Downloads/persistence.zip -d ./
 
 # 3. Create a .env file with the required credentials
-## Mandatory: OpenAI API key
-echo "OPENAI_API_KEY=your-openai-api-key-here" > .env
+## Mandatory: SciLifeLab Open LLM service key
+echo "OPENLLM_API_KEY=your-openllm-api-key-here" > .env
 
 ## Mandatory: Supabase PostgreSQL connection string
 echo "DATABASE_URL=postgresql://postgres:[your-password]@[your-project].supabase.co:5432/postgres" >> .env
@@ -85,6 +85,50 @@ docker run --rm -it --env-file .env -p 7860:7860 chemsafeagent:trial
 # Stop the application
 # Press Ctrl+C in the terminal running the container
 ```
+
+### Models
+
+Every chat, vision and embedding call goes to SciLifeLab's Open LLM service, an
+OpenAI-*compatible* Chat Completions endpoint in front of open-weight models. There is
+no OpenAI account behind CHESS: `langchain-openai` is still the client, and `openai` is
+still a dependency, because that is the SDK the endpoint speaks.
+
+Only the key lives in `.env`. The base URL, the model ids and the temperature are
+constants in `app/config.py`, so there is one place to look and nothing in `.env` that
+can silently shadow it. Each role falls back to `OPENLLM_MODEL` and takes an environment
+variable of its own to override it — `PLANNING_MODEL`, `EXECUTE_MODEL`, `SUMMARY_MODEL`,
+`CRITIC_MODEL`, `APPROVAL_JUDGE_MODEL`, `CONTEXT_SUMMARY_MODEL`, `TASK_CLASSIFIER_MODEL`,
+`FIGURE_CHECK_MODEL` — which is how one role is moved onto another served model. Two
+settings that are not obvious:
+
+- `OPENLLM_EXTRA_BODY` is passed to the serving stack untouched. Its default turns
+  Qwen3's thinking mode off; left on, the `<think>` block arrives as ordinary content
+  and lands in the transcript, in the plan you approve and in the report. It is a vLLM
+  chat-template argument and not universal — Mistral models reject it, and need
+  `OPENLLM_EXTRA_BODY={}`.
+- `TOOL_REPEAT_LIMIT` (default 3) is how many identical consecutive tool calls an agent
+  may make before the next one is refused instead of run. A model that re-sends one
+  deterministic call cannot learn anything new from the answer, so without this it does
+  so until the recursion limit ends the run with nothing recorded. `0` disables it.
+
+### The guideline index
+
+`sop_search` reads a prebuilt index under `persistence/memory/sop_documents/`: a BM25
+corpus over the guideline passages, and Chroma vectors over chunks of them. Only the
+vectors depend on the embedding model, and they mean nothing to any other one, so
+changing `SOP_EMBEDDING_MODEL` in `app/config.py` is a re-index rather than a restart:
+
+```bash
+python -m backend.utils.sop_rag.sop_reindex            # both retrieval modes
+python -m backend.utils.sop_rag.sop_reindex --dry-run  # say what it would do
+```
+
+It re-embeds the existing chunks rather than re-reading the PDFs, so retrieval cannot
+shift for any reason other than the model, and it is resumable. Both the Chroma
+directory and the collection name carry the model id, so a model the index was not built
+with fails loudly instead of returning nonsense, and the superseded index can be kept
+alongside the new one as a rollback until the new one is verified. Restart the app
+afterwards.
 
 ### LangSmith Setup (Optional)
 1. Create an account at [smith.langchain.com](https://smith.langchain.com/)

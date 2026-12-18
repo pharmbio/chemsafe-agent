@@ -15,10 +15,19 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app.config import APP_TITLE, DATABASE_URL, GITHUB_URL, SERVER_HOST, SERVER_PORT, logger
+from app.config import (
+    APP_TITLE,
+    DATABASE_URL,
+    EXECUTE_MODEL,
+    GITHUB_URL,
+    SERVER_HOST,
+    SERVER_PORT,
+    logger,
+)
 from app.web.api import API
 from app.web.docs import documentation_html
 from app.web.security import AUTH_SERVICE, optional_user
+from backend.utils.chat_models import check_llm_connectivity
 from backend.db import (
     close_async_pool,
     close_postgres_checkpointer,
@@ -47,10 +56,14 @@ class RevalidatedStatic(StaticFiles):
 
 @asynccontextmanager
 async def _lifespan(_: FastAPI):
-    '''Open the database and verify the schema before taking requests.
+    '''Open the database, verify the schema and probe the model service before taking requests.
 
     Doing this at startup rather than lazily means a misconfigured `DATABASE_URL`
     fails on boot with one clear error, instead of surfacing as a broken sign-in later.
+    The model service is probed the same way but **not** fatally: a wrong base URL, a
+    missing key or a model id the service does not serve then shows up as one line in
+    the log rather than several layers inside the first user's run, while the service
+    being briefly unreachable does not stop the app from serving its pages.
 
     Parameters:
     ---------
@@ -66,6 +79,7 @@ async def _lifespan(_: FastAPI):
     await get_async_pool()
     await AUTH_SERVICE.repo.ensure_schema()
     await get_postgres_checkpointer()
+    await check_llm_connectivity(EXECUTE_MODEL)
     logger.info("%s ready on %s:%s", APP_TITLE, SERVER_HOST, SERVER_PORT)
     try:
         yield

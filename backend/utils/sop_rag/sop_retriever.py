@@ -22,9 +22,9 @@ from langchain_community.retrievers import BM25Retriever
 from langchain_community.vectorstores import Chroma
 from langchain_core.documents import Document
 from langchain_core.stores import BaseStore
-from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+from backend.utils.embeddings import build_embeddings
 from backend.utils.sop_rag.config import (
     ENSEMBLE_CONFIG,
     ID_KEY,
@@ -32,7 +32,6 @@ from backend.utils.sop_rag.config import (
     MODES,
     RETRIEVAL_CONFIG,
 )
-from app.config import OPENAI_API_KEY
 
 
 def min_max_scaling(scores: List[float]) -> List[float]:
@@ -44,12 +43,6 @@ def min_max_scaling(scores: List[float]) -> List[float]:
     if s_max == s_min:
         return [1.0] * len(scores)
     return ((arr - s_min) / (s_max - s_min)).tolist()
-
-
-def _require_openai_api_key() -> str:
-    if not OPENAI_API_KEY:
-        raise RuntimeError("OPENAI_API_KEY is not configured; cannot run SOP retrieval.")
-    return OPENAI_API_KEY
 
 
 def _normalize_search_type(search_type: str | None) -> str:
@@ -193,7 +186,6 @@ class EnsembleSOPRetriever:
             raise ValueError(f"Unknown mode '{mode}'. Choose one of {MODES}.")
         self.mode = mode
         self._paths = MODE_PATHS[mode]
-        self._api_key = _require_openai_api_key()
 
         self.search_type = _normalize_search_type(search_type)
         self.max_results = (
@@ -262,15 +254,17 @@ class EnsembleSOPRetriever:
 
         vectorstore = Chroma(
             collection_name=self._paths["collection_name"],
-            embedding_function=OpenAIEmbeddings(
-                model=self._paths["embedding_model"], api_key=self._api_key
-            ),
+            embedding_function=build_embeddings(self._paths["embedding_model"]),
             persist_directory=str(chroma_dir),
         )
         count = vectorstore._collection.count()
         if count == 0:
+            # The collection name carries the embedding model, so a model the index was
+            # not built with lands here rather than on vectors that mean nothing to it.
             raise ValueError(
-                f"Chroma collection '{self._paths['collection_name']}' is empty for mode '{self.mode}'."
+                f"Chroma collection '{self._paths['collection_name']}' is empty for mode "
+                f"'{self.mode}'. If SOP_EMBEDDING_MODEL changed, re-index with "
+                "`python -m backend.utils.sop_rag.sop_reindex`."
             )
 
         search_kwargs = self._build_search_kwargs()

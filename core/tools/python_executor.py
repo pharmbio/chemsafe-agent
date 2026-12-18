@@ -101,7 +101,7 @@ def _bound_output(result):
 # excludes the application's own packages (`app`, `backend`, `core`) and the
 # host-access modules (`os`, `sys`, `subprocess`, `dotenv`): sandboxed code has
 # no business importing those, and `app`/`backend`/`core` would expose the
-# interpreter internals and the OpenAI/DB credentials loaded in `app.config`.
+# interpreter internals and the Open LLM/DB credentials loaded in `app.config`.
 # Skill helpers that genuinely need them import them as ordinary modules (via
 # `from scripts.X import ...`), which runs through the real import system and is
 # unaffected by this gate.

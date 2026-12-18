@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import secrets
@@ -16,13 +17,93 @@ load_dotenv(ENV_PATH)
 load_dotenv()
 
 
+def _int_env(name: str, default: int) -> int:
+    """An integer from the environment, falling back to `default` when unusable."""
+
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _json_env(name: str, default: dict) -> dict:
+    """A JSON object from the environment, falling back to `default` when unusable."""
+
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        logging.getLogger("chemsafe").warning("%s is not valid JSON; using the default.", name)
+        return default
+    if not isinstance(parsed, dict):
+        logging.getLogger("chemsafe").warning("%s must be a JSON object; using the default.", name)
+        return default
+    return parsed
+
+
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO").upper(),
     format="%(asctime)s %(levelname)s %(name)s - %(message)s",
 )
 logger = logging.getLogger("chemsafe")
 
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
+# --- LLM service --------------------------------------------------------------
+# Every model CHESS uses - chat, vision and embedding - is served by SciLifeLab's
+# Open LLM service: an OpenAI-*compatible* Chat Completions endpoint in front of
+# open-weight models. There is no OpenAI account behind this app any more, and no
+# `OPENAI_API_KEY`.
+#
+# "OpenAI-compatible" is the wire protocol, not the vendor: `langchain-openai` is
+# still the client and `openai` is still a dependency, because that is the SDK the
+# endpoint speaks. What that protocol does not carry here is the `/responses` route
+# (a request there is answered `405 Method Not Allowed`), so the app is on Chat
+# Completions and `AIMessage.content` is a plain string. Nothing had to change for
+# that - CHESS was never on the Responses API - and `_coerce_text` in
+# `core/agents/context.py` still reads list content, so checkpointed threads load.
+#
+# The key is the one thing that cannot be written down here, so it is the only thing
+# `.env` carries. The base URL, the model ids and the temperature are constants rather
+# than `os.environ.get` with a default, because a default that `.env` also sets is two
+# sources of truth and the file silently wins. The per-role variables below are the
+# supported override, and `OPENLLM_EXTRA_BODY` stays environment-readable because it
+# is the escape hatch for a model that rejects the default.
+OPENLLM_API_KEY = os.environ.get("OPENLLM_API_KEY")
+
+OPENLLM_BASE_URL = "https://openllm.scilifelab.se/api"
+# Ids served at the time of writing, each checked against the endpoint:
+#   Qwen/Qwen3.8-27B   262k context, tool calls, structured output, multimodal.
+#   Qwen3-235B-A22B    tool calls and structured output, slower, *not* multimodal
+#                      despite what the service's own metadata claims.
+#   Mistral-Large-3-675B-Instruct-2512-NVFP4
+#                      tool calls, but only with OPENLLM_EXTRA_BODY={} (see below).
+#   gemma3-27b         multimodal, but emits no tool calls at all: it answers chat
+#                      and so looks healthy, while no agent here can use it.
+#   bge-m3             embeddings, 1024 dimensions. Not a chat model.
+OPENLLM_MODEL = "Qwen/Qwen3.8-27B"
+# The OpenAI reasoning models rejected a temperature; these take one, and **not 0**.
+# At 0 a repeated tool call is an absorbing state: `python_executor` is deterministic,
+# so it returns what it returned last time, the additions to the prompt carry no new
+# information, the argmax does not move, and the agent re-sends the identical call
+# until `RECURSION_LIMIT` ends the run. Raising the temperature narrows that window but
+# does not close it, which is why `TOOL_REPEAT_LIMIT` below is the actual bound.
+OPENLLM_TEMPERATURE = 1.0
+# Passed straight through to the serving stack on every call. The default turns Qwen3's
+# thinking mode off: left on, the `<think>` block arrives as ordinary content and lands
+# in the transcript, in the plan the human approves and in the report. It is a vLLM
+# chat-template argument and not universal - Mistral-Large refuses it outright
+# (*"chat_template is not supported for Mistral tokenizers"*), so that model needs
+# `OPENLLM_EXTRA_BODY={}`.
+OPENLLM_EXTRA_BODY = _json_env(
+    "OPENLLM_EXTRA_BODY", {"chat_template_kwargs": {"enable_thinking": False}}
+)
+
+if not OPENLLM_API_KEY:
+    logger.warning("OPENLLM_API_KEY is not set; model calls will fail.")
 
 APP_TITLE = os.environ.get("APP_TITLE", "CHESS")
 APP_VERSION = os.environ.get("APP_VERSION", "2.1")
@@ -89,12 +170,54 @@ PASSWORD_MIN_LENGTH = 8
 # How often a running conversation's file list is re-read, so figures appear while a tool runs.
 FILE_LIST_REFRESH_INTERVAL_SECONDS = 1.0
 
-PLANNING_MODEL = os.environ.get("PLANNING_MODEL", "gpt-5.4")
-EXECUTE_MODEL = os.environ.get("EXECUTE_MODEL", "gpt-5.4")
-SUMMARY_MODEL = os.environ.get("SUMMARY_MODEL", "gpt-5.4")
-APPROVAL_JUDGE_MODEL = os.environ.get("APPROVAL_JUDGE_MODEL", "gpt-5.4-mini")
-CONTEXT_SUMMARY_MODEL = os.environ.get("CONTEXT_SUMMARY_MODEL", "gpt-5.4-mini")
-TASK_CLASSIFIER_MODEL = os.environ.get("TASK_CLASSIFIER_MODEL", "gpt-5.4-mini")
+# --- Models -------------------------------------------------------------------
+# One knob per role, each falling back to OPENLLM_MODEL. The split that used to be
+# here - the planner, executor, critic and summariser on the strong model, the routers
+# and judges on a `-mini` one - is gone with the OpenAI tiers: the service prices
+# nothing per token, so there is no reason to route a role to a weaker model. Set a
+# role's variable to override it, which is how one role goes on another served id.
+# Every chat model here is built by `backend/utils/chat_models.py`.
+
+
+def _role_model(name: str) -> str:
+    """The model id for one role: its own environment variable, else OPENLLM_MODEL.
+
+    Parameters:
+    ---------
+    name (str): the environment variable for this role, e.g. `PLANNING_MODEL`.
+
+    Returns:
+    ----------
+    model_id (str): the model id this role is built with.
+    """
+
+    override = os.environ.get(name)
+    return override.strip() if override and override.strip() else OPENLLM_MODEL
+
+
+PLANNING_MODEL = _role_model("PLANNING_MODEL")
+EXECUTE_MODEL = _role_model("EXECUTE_MODEL")
+SUMMARY_MODEL = _role_model("SUMMARY_MODEL")
+APPROVAL_JUDGE_MODEL = _role_model("APPROVAL_JUDGE_MODEL")
+CONTEXT_SUMMARY_MODEL = _role_model("CONTEXT_SUMMARY_MODEL")
+TASK_CLASSIFIER_MODEL = _role_model("TASK_CLASSIFIER_MODEL")
+# Reads a rendered figure, so it has to be a served model that is genuinely
+# multimodal (`skills/data_visualization/scripts/figure_check.py`).
+FIGURE_CHECK_MODEL = _role_model("FIGURE_CHECK_MODEL")
+
+# The SOP index under `persistence/memory/sop_documents/` is built with this model and
+# its vectors mean nothing to any other one, so changing it is a re-index
+# (`python -m backend.utils.sop_rag.sop_reindex`), not a restart. Nothing mixes
+# silently if that is forgotten: the Chroma collection name carries the model id, so
+# another model reads an empty collection and the retriever stops with that message.
+SOP_EMBEDDING_MODEL = "bge-m3"
+
+# Which identical consecutive tool call is refused instead of run
+# (`backend/utils/loop_guard.py`): at 3, two run and the third does not. A call and a
+# retry are legitimate after a transient failure; by the third the agent has stopped
+# choosing and is spending the recursion budget on a tool whose answer cannot change.
+# 0 disables the guard.
+TOOL_REPEAT_LIMIT = _int_env("TOOL_REPEAT_LIMIT", 3)
 
 # Exploratory checks the planner may run before it drafts, with `read_files` and
 # `python_executor`: enough to see what an input really is, never enough to start the
@@ -175,7 +298,7 @@ FIGURE_AUTOSAVE = True
 
 # Critic agent
 CRITIC_ENABLED =  True
-CRITIC_MODEL = "gpt-5.4"
+CRITIC_MODEL = _role_model("CRITIC_MODEL")
 CRITIC_STEPWISE_ENABLED = True
 CRITIC_STEPWISE_ALWAYS = True
 

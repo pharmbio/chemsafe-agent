@@ -135,7 +135,18 @@ flowchart TB
 
         <h3 id="llms" data-short="LLM in the system">LLM in the system</h3>
         <p>All agents run on OpenAI models.</p>
-        <!--AGENT_MODELS-->
+        <table>
+          <thead><tr><th>Agent</th><th>Graph node</th><th>LLM</th></tr></thead>
+          <tbody>
+            <tr><td>Task classifier</td><td class="mono">task_classifier</td><td class="mono">gpt-5.4-mini</td></tr>
+            <tr><td>Planning agent</td><td class="mono">planning_agent</td><td class="mono">gpt-5.4</td></tr>
+            <tr><td>Approval judge</td><td class="mono">human_chat (plan approval)</td><td class="mono">gpt-5.4-mini</td></tr>
+            <tr><td>Execute agent</td><td class="mono">execute_agent_free, execute_agent_plan, execute_agent_followup</td><td class="mono">gpt-5.4</td></tr>
+            <tr><td>Critic agent</td><td class="mono">critic_agent</td><td class="mono">gpt-5.4</td></tr>
+            <tr><td>Summary agent</td><td class="mono">summary_agent_simple, summary_agent_complex, summary_agent_meta</td><td class="mono">gpt-5.4</td></tr>
+            <tr><td>Context summary</td><td class="mono">context_summary_*</td><td class="mono">gpt-5.4-mini</td></tr>
+          </tbody>
+        </table>
         <p>If you want to change the model, we suggest self-hosting CHESS (<a href="https://github.com/pharmbio/chemsafe-agent" target="_blank" rel="noopener noreferrer">GitHub</a>). We are also working on letting you plug in any model you want, using your own API keys.</p>
 
         <h2 id="skills" data-short="Skills">Available skills</h2>

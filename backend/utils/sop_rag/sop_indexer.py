@@ -1,3 +1,15 @@
+'''Copy a prebuilt index into place and rebuild the BM25 corpus from it.
+
+This is the *assembly* step, not the indexing one: it expects a Chroma directory and a
+docstore already built by the chunking pipeline that lived in `analysis/rag_sop/`, which
+was never part of this repository. It is kept because it documents how the shipped index
+under `persistence/memory/sop_documents/` was put together, and because `--bm25-only`
+still rebuilds the keyword arm from the parents on disk.
+
+To change the embedding model, do not come here: `python -m backend.utils.sop_rag.sop_reindex`
+re-embeds the chunks that already exist. See `INSTRUCTION.md`.
+'''
+
 from __future__ import annotations
 
 import argparse

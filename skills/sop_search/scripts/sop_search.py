@@ -7,12 +7,20 @@ from backend.utils.sop_rag.sop_retriever import get_sop_retriever
 
 
 def _format_sop_results(documents) -> str:
-    """Format SOP documents for display."""
+    """Format SOP documents for display.
+
+    The source filename is what makes a retrieved passage citable, and the indexer
+    stores it under `source`. This read `filename`, which no document carries, so every
+    result was attributed to "Unknown" - a silent failure, because the passage itself
+    was right and only its provenance was missing. `filename` is still accepted first in
+    case a future indexer writes it.
+    """
+
     result_lines: List[str] = []
     for idx, doc in enumerate(documents, start=1):
-        filename = "Unknown"
-        if hasattr(doc, "metadata") and doc.metadata:
-            filename = os.path.basename(doc.metadata.get("filename", "Unknown"))
+        metadata = getattr(doc, "metadata", None) or {}
+        filename = metadata.get("filename") or metadata.get("source") or "Unknown"
+        filename = os.path.basename(str(filename))
 
         result_lines.extend(
             [

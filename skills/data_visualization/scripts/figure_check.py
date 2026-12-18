@@ -2,13 +2,11 @@ import base64
 import json
 import re
 from pathlib import Path
+from app.config import FIGURE_CHECK_MODEL
+from backend.utils.chat_models import build_chat_model
 from core.prompts.prompts import FIGURE_EVALUATION_SYSTEM_PROMPT
-from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, model_validator
-from dotenv import load_dotenv
-
-load_dotenv()
 
 # Pydantic output schema
 class FigureFeedback(BaseModel):
@@ -84,27 +82,28 @@ def _call_llm(
     image_data: str,
     media_type: str,
     system_prompt: str,
-    llm: str = "gpt-5.2",
+    llm: str | None = None,
 ) -> str:
     """
-    Call the LLM via LangChain's ChatOpenAI with a vision-capable message.
+    Call the LLM with a vision-capable message.
 
-    Reads OPENAI_API_KEY from the environment (standard LangChain behaviour).
+    The model is served by the Open LLM service and built by
+    `backend/utils/chat_models.py`, so it is the same endpoint, key and settings the
+    agents run on. It has to be a genuinely multimodal served id - see
+    `FIGURE_CHECK_MODEL` in `app/config.py`.
 
     Args:
     ----------
     image_data : base64-encoded image string
     media_type : MIME type, e.g. "image/png"
-    system : system prompt text
-    model : OpenAI model identifier
-    temperature : sampling temperature (0 = deterministic)
-    max_tokens : maximum tokens in the response
+    system_prompt : system prompt text
+    llm : served model id; the configured FIGURE_CHECK_MODEL when omitted
 
     Returns:
     -------
     str — the assistant's raw reply
     """
-    llm = ChatOpenAI(model=llm)
+    llm = build_chat_model(llm or FIGURE_CHECK_MODEL, stream=False)
 
     messages = [
         SystemMessage(content=system_prompt),
@@ -161,7 +160,7 @@ def _parse_with_pydantic(raw: str) -> FigureFeedback:
 # Main tool
 def figure_check(
     figure_path: str,
-    llm: str = "gpt-5.2",
+    llm: str | None = None,
 ) -> dict[str, str]:
     """
     Evaluate a figure image on five publication-quality dimensions.
@@ -171,12 +170,9 @@ def figure_check(
     figure_path : str
         Absolute or relative path to the figure file
         (PNG, JPG, JPEG, GIF, WEBP, or SVG).
-    model : str
-        OpenAI model identifier passed to LangChain's ChatOpenAI.
-    temperature : float
-        Sampling temperature (0 = deterministic).
-    max_tokens : int
-        Maximum tokens in the LLM response.
+    llm : str | None
+        A served model id to override `FIGURE_CHECK_MODEL` with. It has to be
+        multimodal; the default is the configured one.
 
     Returns
     -------

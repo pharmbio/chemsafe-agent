@@ -1,5 +1,6 @@
 from langgraph.prebuilt import create_react_agent
 
+from backend.utils.loop_guard import guarded_tool_node
 from core.agents.context import AgentGraphState
 from core.agents.critic_context import critic_pre_model_state
 from core.prompts.prompts import CRITIC_AGENT_SYSTEM_PROMPT
@@ -39,7 +40,7 @@ def build_critic_agent(
 
     return create_react_agent(
         model=llm,
-        tools=CRITIC_TOOLS,
+        tools=guarded_tool_node(CRITIC_TOOLS),
         name=name,
         prompt=prompt if prompt is not None else CRITIC_AGENT_SYSTEM_PROMPT,
         pre_model_hook=pre_model_hook,
@@ -70,7 +71,7 @@ def build_stepwise_critic_agent(llm, *, response_format, name: str = "critic_age
     """
     return create_react_agent(
         model=llm,
-        tools=CRITIC_TOOLS,
+        tools=guarded_tool_node(CRITIC_TOOLS),
         name=name,
         prompt=None,
         pre_model_hook=critic_pre_model_state,
