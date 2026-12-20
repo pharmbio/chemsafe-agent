@@ -10,6 +10,7 @@ from langchain_core.messages import (
     RemoveMessage,
     SystemMessage,
 )
+from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field
@@ -30,6 +31,8 @@ from app.config import (
     CRITIC_STEPWISE_ALWAYS,
     CRITIC_STEPWISE_ENABLED,
     CRITIC_STEPWISE_ISOLATED,
+    CRITIC_TOOL_BUDGET,
+    CRITIC_TOOL_CEILING,
     EXECUTE_MODEL,
     PLANNING_MODEL,
     SUMMARY_MODEL,
@@ -899,7 +902,28 @@ def _stepwise_gate(
     updates["critic_next"] = _loop_decision(
         unresolved=unresolved, findings=state.get("critic_findings"), stall=stall
     )
+
+    # A pass that resolved nothing is a wasted pass, and `stall` is already counting
+    # them towards the end of the run. Say why before spending the next one: with the
+    # handoff in place the executor's turn ends at `plan_update`, so an `in_progress`
+    # or a rejected status ends a pass having recorded nothing, and the executor has
+    # no other way to find that out — its turn ended before it could read the result.
+    if not resolved and unresolved and updates["critic_next"] == "execute":
+        updates["messages"] = [
+            AIMessage(content=_nothing_resolved(unresolved), name="critic_gate")
+        ]
     return updates
+
+
+def _nothing_resolved(unresolved: list[int]) -> str:
+    return (
+        "That pass ended without resolving a plan step. A step is resolved by "
+        "`plan_update` with `completed`, `blocked` or `skipped` — `in_progress` "
+        "and `pending` leave it open, and the pass ends either way.\n\n"
+        f"Take step {unresolved[0]}, finish it, and record it with one of those "
+        "three. Passes that resolve nothing are counted, and enough of them end "
+        "the run with the remaining steps undone."
+    )
 
 
 def _numbers(values: list[int]) -> str:
@@ -976,7 +1000,23 @@ async def _run_shared_critic(state: AgentGraphState, agent) -> dict[str, Any]:
     seen = {
         str(getattr(message, "id", "") or "") for message in (state.get("messages") or [])
     }
-    result = await agent.ainvoke(dict(state))
+    try:
+        # Bounded for the same reason as the step-wise critic, and with the same
+        # number. Unbounded it inherited the run's `RECURSION_LIMIT`, so a review
+        # that would not converge spent 250 steps before anyone found out.
+        result = await agent.ainvoke(
+            dict(state), {"recursion_limit": CRITIC_RECURSION_LIMIT}
+        )
+    except GraphRecursionError:
+        logger.warning(
+            "Critic ran past its ceiling of %s verification calls without a "
+            "verdict; the run is accepted unreviewed. The critic is told it has "
+            "%s (CRITIC_TOOL_BUDGET) — if this recurs, that number is the one to "
+            "look at, not the ceiling.",
+            CRITIC_TOOL_CEILING,
+            CRITIC_TOOL_BUDGET,
+        )
+        return {"messages": [], "structured_response": None}
     produced = [
         message
         for message in (result.get("messages") or [])
@@ -1034,7 +1074,20 @@ async def _run_isolated_critic(state: AgentGraphState, agent) -> dict[str, Any]:
                 "run_name": f"critic_review · step {_numbers(scope)}",
             },
         )
-    except Exception as exc: 
+    except GraphRecursionError:
+        # The failure this budget exists to stop, named rather than folded into the
+        # line below: it was indistinguishable from a service error for a long time.
+        logger.warning(
+            "Critic ran past its ceiling of %s verification calls reviewing step(s) "
+            "%s; the step is recorded unreviewed. The critic is told it has %s "
+            "(CRITIC_TOOL_BUDGET) — if this recurs, that number is the one to look "
+            "at, not the ceiling.",
+            CRITIC_TOOL_CEILING,
+            _numbers(scope),
+            CRITIC_TOOL_BUDGET,
+        )
+        return {"structured_response": None}
+    except Exception as exc:
         logger.warning("Isolated critic failed; continuing without a verdict: %s", exc)
         return {"structured_response": None}
     return {"structured_response": result.get("structured_response")}
@@ -1647,6 +1700,12 @@ async def create_app(
         pre_model_hook=pre_model_hook,
         name="execute_agent_plan",
         prompt=EXECUTE_AGENT_SYSTEM_PROMPT,
+        # The step-wise handoff, wired at exactly one node. `_route_after_plan_init`
+        # sends only `complex` here and `_mode_for_category` makes only `complex`
+        # step-wise, so this condition is the same condition, decided once at build
+        # time: with the critic off, or step-wise off, there is nothing to hand back
+        # to and an executor that stopped after one step would end the run one step in.
+        hand_back=use_critic and CRITIC_STEPWISE_ENABLED,
     )
     execute_agent_followup = build_execute_agent(
         execute_llm,

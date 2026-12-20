@@ -323,4 +323,29 @@ CRITIC_FINDING_MAX_CHARS = 400
 CRITIC_STEPWISE_ISOLATED = True
 CRITIC_EVIDENCE_MAX_CHARS = 60000
 CRITIC_EVIDENCE_MESSAGE_MAX_CHARS = 6000
-CRITIC_RECURSION_LIMIT = 30
+
+# How much checking one review may do, in two numbers that must stay in step.
+#
+# Measured against the service: one verification round costs exactly three
+# super-steps - `pre_model_hook`, `agent`, `tools` - and the verdict node costs one
+# more, so a critic allowed N rounds needs `3N + 3`. The old flat limit of 30
+# therefore bought nine rounds, and a review of a 30k-character case file wants far
+# more: LangGraph raised `GraphRecursionError` part-way through, which arrived as
+# "the reviewer returned no readable verdict" with the step recorded unreviewed.
+# Left alone, a review that size settled itself after 25 rounds.
+#
+# `CRITIC_TOOL_BUDGET` is what the critic is *told* it has, in its prompt. It is the
+# number that changes behaviour: nothing else makes a critic stop, so it verifies
+# until something cuts it off. `CRITIC_TOOL_CEILING` is what the graph allows, and
+# it sits well above the budget on purpose - a critic that overshoots by a few
+# checks should still return a verdict rather than be cut off with nothing. Only the
+# ceiling reaches LangGraph, and both critics are given it: the step-wise one was
+# capped at 30 and swallowed the failure, the full-run one was capped at nothing and
+# would have let a looping review run to `RECURSION_LIMIT`.
+CRITIC_TOOL_BUDGET = 12
+CRITIC_TOOL_CEILING = 26
+# Three steps a round, plus the closing model turn (2), the verdict node (1), the
+# graph's own start step (1), and two of slack. Counted rather than guessed: a limit
+# one step short of the ceiling it advertises fails exactly like no budget at all,
+# and `tests/test_critic_budget.py` spends the whole ceiling to prove it does not.
+CRITIC_RECURSION_LIMIT = 3 * CRITIC_TOOL_CEILING + 6

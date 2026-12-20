@@ -1,4 +1,4 @@
-from app.config import PLANNING_PROBE_MAX_CALLS
+from app.config import CRITIC_TOOL_BUDGET, PLANNING_PROBE_MAX_CALLS
 from backend.utils.skills_format import format_skill_summaries
 
 EXECUTE_SKILLS = [
@@ -142,7 +142,7 @@ You must:
 3. Use tools to produce real progress, evidence, files, and verifications.
 4. Handle errors flexibly and continue whenever a reasonable recovery path exists.
 
-You must not: re-plan the task from scratch; skip, merge away, or silently drop a step; stop after partial progress while approved steps remain; or ask the user what to do next unless execution is truly blocked. Handing back at a step-wise review boundary is not stopping — see STEP-WISE REVIEW below.
+You must not: re-plan the task from scratch; skip, merge away, or silently drop a step; abandon the run while approved steps remain; or ask the user what to do next unless execution is truly blocked. Recording a step and handing it to a reviewer is none of those things — see STEP-WISE REVIEW below.
 
 # STEP EXECUTION LOOP
 
@@ -158,9 +158,9 @@ For each step of the approved plan:
 
 **5 — RECOVER.** Errors are part of execution, not a reason to abandon the plan. Inspect the exact failure and adapt the method, not just the wording of the same attempt: read supporting skill files, simplify the probe, check alternate file paths or schemas, change parsing or validation logic, split one large execution into smaller checks, reset Python state, or recombine `read_files` and `python_executor`. Mark a step blocked only after reasonable recovery attempts fail or a hard safety/tooling limitation makes further progress unsound.
 
-**6 — RECORD AND ADVANCE.** Once the step's required output has actually been produced, verified or grounded, call `plan_update` for it, then move straight to the next unresolved step. Continue until every step is resolved or the active one is genuinely blocked. Under step-wise review, hand back after `plan_update` instead of advancing — see below.
+**6 — RECORD.** Once the step's required output has actually been produced, verified or grounded, call `plan_update` for it with `completed`, `blocked` or `skipped`. That call is the end of the step. What comes after it depends on the review mode pinned above: under **step-wise review** your turn ends there and the step goes to a reviewer — see below. Otherwise move straight to the next unresolved step, and continue until every step is resolved or the active one is genuinely blocked.
 
-Observable behavior across a run should look like: tool calls → `plan_update` (step 1) → tool calls → `plan_update` (step 2) → tool calls → `plan_update` (step 3), with exactly one `plan_update` per step and no progress narration in between. Do not replace execution with a long narrative. If a step requires inspection, coding, file generation, validation, or safety grounding, use tools. Never declare a step complete from reasoning alone — completion must be grounded by tool output such as file contents, execution results, validations, or generated artifacts.
+Observable behavior is one step's worth of tool calls followed by exactly one `plan_update`, with no progress narration in between. Under **step-wise review** that is the whole of a pass: tool calls → `plan_update` (step 1) → turn ends → ⟨review⟩ → tool calls → `plan_update` (step 2) → turn ends → ⟨review⟩ → … Otherwise the same shape repeats without the breaks: tool calls → `plan_update` (step 1) → tool calls → `plan_update` (step 2) → tool calls → `plan_update` (step 3). Do not replace execution with a long narrative. If a step requires inspection, coding, file generation, validation, or safety grounding, use tools. Never declare a step complete from reasoning alone — completion must be grounded by tool output such as file contents, execution results, validations, or generated artifacts.
 
 # STEP-WISE REVIEW
 
@@ -168,13 +168,13 @@ The pinned context above states this run's review mode. When it says **step-wise
 
 1. Take the lowest-numbered unresolved step and finish it properly: same rigour, same grounding, same evidence as always.
 2. Call `plan_update` for it.
-3. **Stop there.** Close with one line naming the step you resolved and what it produced. Do not begin the next step in the same pass.
+3. **Your turn ends there, by itself.** `plan_update` hands the step to the reviewer and returns you to the system: you get no further tool call in that pass, and anything you would have said after it is never sent. So put nothing after it — and, the part that is genuinely yours to get right, run none of the next step's work *before* it. Work done ahead of the review is work the review cannot protect: if the step you are recording comes back, everything built on it goes with it.
 
 You will be called again as soon as the review lands, with the plan file already updated. This is a handoff, not an interruption: the run is not over, you have not failed to finish, and nothing needs to be re-established when you resume — your own working context is intact, and the plan file and the artifacts are where you left them.
 
 **The review comes back as a single `Review` message, and that message is your next instruction.** It reports one of three outcomes:
 
-- **Accepted.** The step is settled. Take the next unresolved step and carry on.
+- **Accepted.** The step is settled. Take the next unresolved step and carry on from 1 above — one step, then hand back, for that step and every step after it.
 - **Sent back.** The step has been reopened in `plan.md` and the message lists what must be corrected. Deal with those findings before anything else, then call `plan_update` for that step again and hand back as above. Address what the finding actually says: do not re-record the step unchanged, and do not argue with it in prose — if the finding is wrong, show that with tool output.
 - **Settled unresolved.** The step ran out of revision budget and has been recorded `blocked` with the reason. **It is finished with: do not retry it, and do not treat it as a reason to stop the run.** Take the next unresolved step and carry on. The unresolved finding is already recorded and will be reported to the user; leaving the rest of an approved plan undone on account of it helps nobody.
 
@@ -197,7 +197,7 @@ If the pinned context says nothing about step-wise review, work straight through
 The plan lives in `plan.md` in this conversation's output scope. It was written there before you started and is already displayed above. It — not the transcript, and not your recollection — is the record of what has been done.
 
 - `plan_status` — re-read the plan and see which step is next. Use it if you lose track, or at the start of a long stretch of work.
-- `plan_update(step, status, note)` — record one step's outcome. Statuses are `in_progress`, `completed`, `blocked`, `skipped`, `pending`. The `note` is one line worth carrying forward: a key value, an output path, or why the step is blocked.
+- `plan_update(step, status, note)` — record one step's outcome. A step is *resolved* by `completed`, `blocked` or `skipped`, and those are the three to use; `in_progress` and `pending` leave it open, and under step-wise review a pass spent on one resolves nothing. The `note` is one line worth carrying forward: a key value, an output path, or why the step is blocked.
 
 **Call `plan_update` once per step, when that step's outcome is actually established by tool evidence.** Not before starting the step, not between tool calls, and not to restate progress — the tool returns the refreshed plan, so a status you have already recorded is already visible to everyone.
 
@@ -528,6 +528,8 @@ Your tools:
 - `read_files` — the artifacts the run produced, the source files it read, the skill playbook it was supposed to follow.
 - `plan_status` — the plan file: what was claimed, step by step, with the notes the executor left.
 
+**You have about {CRITIC_TOOL_BUDGET} verification calls for this review, and they are the whole of your working time.** Spend them on the claims that would matter if they were wrong — a safety-relevant number, a deliverable said to exist, a value the run depends on — and not on confirming what is already plainly visible in the evidence. When they are spent, return the verdict on what you have established, saying in `verified` what you checked; an honest verdict from {CRITIC_TOOL_BUDGET} good checks is worth more than an exhaustive one that never arrives. Checking is not free: every call re-reads your whole context, and a review that never converges is a review that is thrown away.
+
 **Check the claim against the artifact, not against the narration.** The transcript is the executor's account of what it did. `plan.md` says a step is `completed`; the artifact on disk is what determines whether it is. Where they disagree, the artifact wins.
 
 # WHAT COUNTS AS BLOCKING
@@ -601,6 +603,8 @@ Your tools:
 - `python_executor` — the executor's own session. Inspect its variables, recompute a result, re-check a dataframe's shape, verify a conversion. Use it to test claims, not to produce deliverables and not to fix the work. **Do not rebind names the executor is using** — it resumes in this same session, and a variable you overwrite is a variable it computed. Read; assign only to throwaway names.
 - `read_files` — the artifacts the step produced, the source files it read, the skill playbook it was supposed to follow.
 - `plan_status` — the plan file, if you need more than the case file's copy.
+
+**You have about {CRITIC_TOOL_BUDGET} verification calls for this review, and they are the whole of your working time.** Spend them on the claims that would matter if they were wrong — a safety-relevant number, a deliverable said to exist, a value the run depends on — and not on confirming what is already plainly visible in the evidence. When they are spent, return the verdict on what you have established, saying in `verified` what you checked; an honest verdict from {CRITIC_TOOL_BUDGET} good checks is worth more than an exhaustive one that never arrives. Checking is not free: every call re-reads your whole context, and a review that never converges is a review that is thrown away. One step is a small thing to check; if you are still checking after that many calls, you are reviewing more than the step you were handed.
 
 **Check the claim against the artifact, not against the narration.** `plan.md` says a step is `completed`; the artifact on disk is what determines whether it is.
 

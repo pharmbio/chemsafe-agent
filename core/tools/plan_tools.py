@@ -93,3 +93,23 @@ def plan_update(step: int, status: str, note: str = "") -> str:
     return f"{message}\n\n" + render_ledger(
         run, path=str(plan_store.plan_file_path(**scope))
     )
+
+
+# The same tool, bound to end the executor's turn the moment it answers.
+#
+# Step-wise review needs the executor to record one step and hand back, and no
+# prompt can guarantee that: `create_react_agent` returns only when the model
+# stops asking for tools, so an executor that keeps going runs the whole plan
+# and the critic first sees it at the end — which is what a weaker model does.
+# `return_direct` takes the decision away from the model: LangGraph routes from
+# the tool node straight to the end of the agent, so recording a step *is* the
+# handoff. It is matched on the tool's name rather than on what the call returns,
+# so a `plan_update` the model emits alongside other calls in one message ends
+# the pass too — which is the other way a model gets past a prompt.
+#
+# A copy rather than a second implementation: same name, same schema, same
+# description, so nothing about the call the model makes changes, and the two
+# cannot drift apart. Only `execute_agent_plan` is built with it (see
+# `build_execute_agent`); the planless routes keep the tool above, where there
+# is no plan to pace and nothing to hand back to.
+plan_update_handoff = plan_update.model_copy(update={"return_direct": True})
