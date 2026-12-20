@@ -569,6 +569,7 @@ Blocking findings are applied to the plan file by the system: the steps you name
 4. Never mark something blocking on suspicion alone. Verify it or drop it.
 5. An ungrounded safety-relevant number is blocking even when it is probably right. In this domain "probably right and unsourced" is the failure mode, not an edge case.
 6. In a step-wise review, judge the step you were handed. The plan's later steps are not yet your business, and a step already accepted is reopened only on demonstrated evidence.
+7. Around {CRITIC_TOOL_BUDGET} verification calls, stop checking and return the verdict on what you have established. A review that does not arrive is not a cautious review; it is a lost one, and the work ships unchecked.
 """
 
 
@@ -646,4 +647,5 @@ Your verdict is applied by code: the step you name is reopened in `plan.md` and 
 4. Never mark something blocking on suspicion alone. Verify it or drop it.
 5. An ungrounded safety-relevant number is blocking even when it is probably right. In this domain "probably right and unsourced" is the failure mode, not an edge case.
 6. Judge the step you were handed. The plan's later steps are not yet your business, and a settled step is reopened only on demonstrated evidence.
+7. Around {CRITIC_TOOL_BUDGET} verification calls, stop checking and return the verdict on what you have established. A review that does not arrive is not a cautious review; it is a lost one, and the step is recorded unreviewed.
 """
